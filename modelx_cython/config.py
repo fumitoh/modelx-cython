@@ -22,6 +22,7 @@ cells return type or declaring maximum cells parameter sizes.
 """
 
 from typing import Union, Sequence, Mapping
+from dataclasses import dataclass
 from modelx_cython.consts import (
     FILE_PREF,
     GLOBAL_PREF,
@@ -30,11 +31,48 @@ from modelx_cython.consts import (
 )
 
 
+@dataclass(frozen=True)
+class CompilerPolicy:
+    """Resolve dependent diagnostic options once, before code generation."""
+    automatic_optimizations: bool
+    dense_bounds_proofs: bool
+    dense_miss_binding: bool
+    dense_one_axis: bool
+    propagate_exact_receiver: bool
+    native_cache_hits: str
+    # '# cython: infer_types=True' on generated model modules (spec key infer_types, default on).
+    infer_types: bool = True
+    native_math: bool = True
+
+    @classmethod
+    def resolve(cls, data):
+        automatic = data.get('automatic_optimizations', True)
+        miss = data.get('dense_miss_binding', automatic)
+        values = dict(automatic_optimizations=automatic,
+            dense_bounds_proofs=data.get('dense_bounds_proofs', automatic),
+            dense_miss_binding=miss, dense_one_axis=data.get('dense_one_axis', automatic),
+            propagate_exact_receiver=data.get('propagate_exact_receiver', automatic and miss),
+            native_cache_hits=data.get('native_cache_hits', 'auto' if automatic and miss else 'none'),
+            infer_types=data.get('infer_types', True), native_math=data.get('native_math', True))
+        for name, value in values.items():
+            if name != 'native_cache_hits' and type(value) is not bool:
+                raise ValueError(f'{name} must be a boolean')
+        if type(values['native_cache_hits']) is not str or values['native_cache_hits'] not in (
+                'none', 'scalar', 'dense', 'both', 'auto'):
+            raise ValueError('native_cache_hits must be none, scalar, dense, both or auto')
+        if not miss:
+            if values['propagate_exact_receiver']:
+                raise ValueError('propagate_exact_receiver requires dense_miss_binding')
+            if values['native_cache_hits'] != 'none':
+                raise ValueError('native_cache_hits requires dense_miss_binding')
+        return cls(**values)
+
+
 class TransSpec:
     """Wrapper around the user-supplied translation-spec dictionary.
 
     The spec is a nested dict (read from the spec file with
-    ``ast.literal_eval``) in which each nesting level describes one
+    a safe literal decoder) in which each nesting level describes one
     space.  A space-level dict may have these keys:
 
     * ``"spaces"``: dict mapping child space names (without prefixes)
@@ -43,7 +81,11 @@ class TransSpec:
       a tuple of parameter names) to its maximum size (or a tuple of
       sizes).  Used to size the fixed-length caches generated for
       cells with parameters; sampled maximum arguments can enlarge
-      but not shrink these sizes.
+      but not shrink these sizes. Also read at the model level (top of
+      the spec) and in enclosing Spaces: the nearest declaration of a key
+      wins. A tuple key applies to Cells with exactly that parameter
+      tuple; a single-name key bounds that parameter's axis of every
+      cached Cell in scope whose parameter tuple has no tuple entry.
     * ``"cells"``: dict mapping cells names to per-cells dicts.
     * ``"cells_params"`` (deprecated): older form of
       ``"cells_param_size"``; maps a parameter name (or tuple) to a
@@ -52,6 +94,17 @@ class TransSpec:
 
     A per-cells dict may have:
 
+    * ``"native_numeric_cache"``: override automatic selection of native numeric
+      key storage for an eligible cell. Other signatures use dictionaries.
+      Both support compiled model pickling. Setting ``"numeric_cache_capacity"``
+      also opts in unless ``"native_numeric_cache"`` is false.
+    * ``"dense_window"``: a sequence of half-open ``(lower, stop)`` pairs
+      in parameter order for a dense cache. The physical window must
+      fit inside the existing logical bounds. A declared window overrides
+      the automatic dense storage size ceiling for an eligible cached Cell.
+      Exact spill keeps the original logical domain available.
+    * ``"memoize_power"``: enable a one-entry exact-operand memo for the
+      existing typed power helper on a privately owned policy Space.
     * ``"return_type"``: either a type name accepted by
       :data:`modelx_cython.typedefs.str_to_type` (``"bool"``,
       ``"int"``, ``"float"``, ``"str"``, ``"object"``) that overrides
@@ -65,6 +118,23 @@ class TransSpec:
 
     The ``"space_params"`` and ``"param_type"`` keys are defined
     below but are not currently consumed by the pipeline.
+
+    The top-level ``"dense_one_axis"`` experiment separates checked and proven
+    calls to an existing one-axis dense cache body.
+    ``"propagate_exact_receiver"`` carries the receiver fact through those
+    entries and private dense formula calls. ``"native_math"`` enables guarded
+    builtin rounding by default.
+    ``"infer_types"`` (default true): C type inference (``# cython: infer_types=True``) in
+    generated model modules; false keeps Cython's default (no inference of C types for untyped
+    locals).
+    ``"native_cache_hits"`` defaults to ``"auto"`` when automatic optimization
+    and dense miss binding are enabled. It selects scalar hits and already-proven
+    dense hits; explicit alternatives are ``"none"``, ``"scalar"``, ``"dense"``
+    and ``"both"``. Hits require ``"dense_miss_binding"``. Misses retain their
+    original entry and Cython exception handling.
+    ``"automatic_optimizations": False`` disables automatic selection and the
+    default dense entry optimizations on every platform. Individual diagnostic
+    options can override these defaults, subject to their dependencies.
 
     Attributes
     ----------
@@ -96,6 +166,7 @@ class TransSpec:
     CELLS_PARAMS = "cells_params"   # deprecated
     SIZE = "size"   # deprecated
     RET_T = "return_type"
+    DENSE_WINDOW = "dense_window"
     RET_MEMORYVIEW = "memoryview"   # RET_T value forcing memoryview emission
     PARAM_T = "param_type"
 
@@ -110,6 +181,82 @@ class TransSpec:
         """
         
         self._data = data
+        self.policy = CompilerPolicy.resolve(data)
+        self.automatic_optimizations = self.policy.automatic_optimizations
+
+    def get_declared_sizes(self, object_path: str):
+        """Return ``(tuples, names)`` of the ``"cells_param_size"`` entries in
+        force for a Space: ``{parameter tuple: (sizes, where)}`` and
+        ``{parameter name: (size, where)}``. The model level comes first, then
+        each enclosing Space down to the addressed one; a nearer declaration
+        of the same key wins. A level without ``"cells_param_size"`` uses its
+        deprecated ``"cells_params"`` sizes, as for one Space."""
+        tuples, names = {}, {}
+
+        def merge(data, where):
+            declared = data.get(self.CELLS_PARAM_SIZE)
+            if declared is None:
+                declared = {keys: config[self.SIZE]
+                            for keys, config in data.get(self.CELLS_PARAMS, {}).items()
+                            if self.SIZE in config}
+            for keys, stops in declared.items():
+                if isinstance(keys, tuple):
+                    tuples[keys] = tuple(_declared_stop(keys, k, v) for k, v in zip(keys, stops)), where
+                else:
+                    names[keys] = _declared_stop(keys, keys, stops), where
+
+        merge(self._data, 'model')
+        data, path = self._data, []
+        for name in object_path.split(".")[1:]:
+            for prefix in (MODULE_PREF, SPACE_PREF):
+                if name[:len(prefix)] == prefix:
+                    name = name[len(prefix):]
+                    break
+            else:
+                continue
+            data = (data.get(self.SPACES) or {}).get(name) or {}
+            if not data:
+                break
+            path.append(name)
+            merge(data, '.'.join(path))
+        return tuples, names
+
+    def get_declared_lowers(self, object_path: str):
+        """Return ``(tuples, names)`` of the declared lower bounds in force for a Space, with the same
+        precedence as :meth:`get_declared_sizes`: ``{parameter tuple: {parameter: lower}}`` and
+        ``{parameter name: lower}``. A declaration is a size (lower bound: today's default) or a
+        ``(lower, stop)`` pair; only pairs appear here."""
+        tuples, names = {}, {}
+
+        def merge(data):
+            declared = data.get(self.CELLS_PARAM_SIZE)
+            if declared is None:
+                declared = {keys: config[self.SIZE]
+                            for keys, config in data.get(self.CELLS_PARAMS, {}).items()
+                            if self.SIZE in config}
+            for keys, stops in declared.items():
+                if isinstance(keys, tuple):
+                    tuples[keys] = {k: _declared_lower(keys, k, v)
+                                    for k, v in zip(keys, stops) if _declared_lower(keys, k, v) is not None}
+                elif _declared_lower(keys, keys, stops) is not None:
+                    names[keys] = _declared_lower(keys, keys, stops)
+                else:
+                    names.pop(keys, None)
+
+        merge(self._data)
+        data = self._data
+        for name in object_path.split(".")[1:]:
+            for prefix in (MODULE_PREF, SPACE_PREF):
+                if name[:len(prefix)] == prefix:
+                    name = name[len(prefix):]
+                    break
+            else:
+                continue
+            data = (data.get(self.SPACES) or {}).get(name) or {}
+            if not data:
+                break
+            merge(data)
+        return tuples, names
 
     def get_spec(self, object_path: str):
         """Return the space-level spec dict for a dotted object path.
@@ -173,3 +320,23 @@ class TransSpec:
                     return {}
 
         return data
+
+
+def _declared_pair(keys, key, value):
+    """A declaration ``(lower, stop)`` of two ints with lower < stop, else None (a plain size)."""
+    if isinstance(value, (tuple, list)):
+        if (len(value) != 2 or not all(type(v) is int for v in value) or not value[0] < value[1]):
+            raise ValueError(f'cells_param_size {keys!r}: {key} must be a size or a (lower, stop) pair of '
+                             f'ints with lower < stop, got {value!r}')
+        return tuple(value)
+    return None
+
+
+def _declared_stop(keys, key, value):
+    pair = _declared_pair(keys, key, value)
+    return value if pair is None else pair[1]
+
+
+def _declared_lower(keys, key, value):
+    pair = _declared_pair(keys, key, value)
+    return None if pair is None else pair[0]
