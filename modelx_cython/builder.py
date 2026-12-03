@@ -565,6 +565,14 @@ class CombinedCellsInfo(LexicalCellsInfo):
         else:
             return "object"
 
+    @property
+    def _can_bind_native_result(self):
+        return (self.has_formula_def and not self.is_special()
+                and not self.body_has_closure and not self.formula_is_generator
+                and not self.formula_has_captured_default
+                and not self.called_with_kwargs and not self.has_spec_rettype)
+
+
     def is_arg_int(self, arg: str):
         """Return True if the type of parameter ``arg`` (see
         :meth:`arg_type`) is integral.

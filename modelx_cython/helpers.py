@@ -3,10 +3,14 @@
 Providers supply a .pyx/.pxd pair. Their Cython functions receive the current
 module or callable and must preserve its behavior when it is replaced.
 """
+from importlib import resources     # read through native_sources.read_resource
+from io import StringIO
+import re
+import tokenize
+
 import libcst as cst
 
-from .admission import untyped_entry
-from .native_sources import module_name
+from .native_sources import module_name, read_resource
 from .scopes import FormulaTransformer
 
 
@@ -141,6 +145,7 @@ class HelperCalls(FormulaTransformer):
         return True
 
     def decline(self, node, reason):
+        from .admission import untyped_entry
         self.math_untyped.append(untyped_entry(getattr(self, 'line_of', None), node, 'math', reason))
 
     def leave_Call(self, original, updated):
@@ -226,3 +231,157 @@ class _ScopedHelperCalls(HelperCalls):
         if not self._owns_receiver(function):
             return updated
         return super().leave_Call(original, updated)
+
+
+_BUILTIN_PROVIDERS = {
+    'modelx_cython._numeric_cache', 'modelx_cython._wide_numeric_cache', 'modelx_cython._mx_native_collect',
+    'modelx_cython.runtime._native_math',
+}
+_SHIPPED_HEADERS = {'modelx_cython._rounding'}
+_CYTHON_HEADERS = {
+    'cython', 'libc.limits', 'libc.math', 'libc.stddef', 'libc.stdint', 'libc.stdlib', 'libc.string',
+    'cpython.bool', 'cpython.complex', 'cpython.float', 'cpython.long', 'cpython.mem', 'cpython.number',
+    'cpython.object', 'cpython.ref', 'cpython.unicode', 'cpython.version',
+}
+_FROM_CIMPORT = re.compile(r'from ([\w.]+) (cimport|import) (.+)')
+
+
+def _known_native_edges(source, parent, modules, packages, *, native=False, shipped=False):
+    """Accept the compiler's cimport forms and audited Cython headers; retain on any unknown edge."""
+    if re.search(rb'(?m)^\s*#\s*distutils\s*:', source):
+        return False
+    includes = re.findall(rb'(?m)^\s*#\s*include\s*(.*)', source)
+    if includes and (not shipped or any(header.strip() != b'<limits.h>' for header in includes)):
+        return False
+    try:
+        text = source.decode('utf-8-sig')
+        tokens = tokenize.generate_tokens(StringIO(text).readline)
+        for token in tokens:
+            if token.type != tokenize.NAME:
+                continue
+            edge = token.string
+            if native and edge in {'include', 'extern'}:
+                line = token.line.strip()
+                if edge == 'include' or not shipped or line not in ('cdef extern from *:', 'cdef extern from "Python.h":'):
+                    return False
+            if edge not in {'cimport', 'cimports'}:
+                continue
+            line = ' '.join(token.line.split('#', 1)[0].split())
+            if ';' in line:
+                return False
+            if match := _FROM_CIMPORT.fullmatch(line):
+                module, operation, member = match.groups()
+                if operation == 'import' and not module.startswith('cython.cimports.'):
+                    return False
+                module = module.removeprefix('cython.cimports.')
+                if module in modules:
+                    continue
+                owner = parent if module == '.' else module
+                if owner in packages and f'{owner}.{member}' in modules | packages:
+                    continue
+            elif line.startswith('cimport ') and line[8:] in modules:
+                continue
+            return False
+    except (UnicodeError, tokenize.TokenError, IndentationError):
+        return False
+    return True
+
+
+def omit_unused_prepared_tables(providers, model_path, cimports):
+    """Omit the prepared-table provider when its only references are provisional cimports.
+
+    Decide for the whole package before changing any import. If another module
+    uses the provider, imports in other modules may still order its initialization.
+    This inspects compiler-managed native dependencies. The provider alias and
+    the binder registry are private implementation details.
+    """
+    from modelx_cython.frame_reads import PROVIDER as provider
+
+    other_providers = providers - {provider}
+    if not cimports or not other_providers <= _BUILTIN_PROVIDERS:
+        return
+    alias = module_name(provider).encode()
+    source_name = provider.rsplit('.', 1)[-1].encode()
+    import_line = f'from cython.cimports.{model_path.name} import '.encode() + alias
+    rewrites = {}
+    sources = {}
+    for path in model_path.rglob('*'):
+        if path.suffix not in {'.py', '.pyx', '.pxd', '.pxi'} or not path.is_file():
+            continue
+        try:
+            source = path.read_bytes()
+        except OSError:
+            return
+        sources[path] = source
+        if source_name in source:
+            return
+        if alias not in source:
+            continue
+        if path not in cimports or source.count(alias) != 1:
+            return
+        lines = source.splitlines(keepends=True)
+        for i, line in enumerate(lines):
+            if line.rstrip(b'\r\n') == import_line:
+                # Keep subsequent generated line numbers and diagnostics stable.
+                lines[i] = line[len(import_line):]
+                rewrites[path] = b''.join(lines)
+                break
+    if rewrites.keys() != cimports:
+        return
+
+    # Audit the closed set of shipped provider resources and their imported headers.
+    modules = _CYTHON_HEADERS | _SHIPPED_HEADERS
+    packages = {model_path.name}
+    for path in sources:
+        if path.suffix != '.pxd':
+            continue
+        owner = '.'.join((model_path.name, *path.relative_to(model_path).parent.parts))
+        if path.stem == '__init__':
+            packages.add(owner)
+        else:
+            modules.add(f'{owner}.{path.stem}')
+    modules.update(f'{model_path.name}.{module_name(dep)}' for dep in other_providers)
+    for path, source in sources.items():
+        owner = '.'.join((model_path.name, *path.relative_to(model_path).parent.parts))
+        if not _known_native_edges(rewrites.get(path, source), owner, modules, packages,
+                                   native=path.suffix != '.py', shipped=path.name == '_mx_sys.pxd'
+                                   and path.parent == model_path):
+            return
+    for dependency in sorted(other_providers | _SHIPPED_HEADERS):
+        package, _, name = dependency.rpartition('.')
+        header = dependency in _SHIPPED_HEADERS
+        for suffix in ('.pxd',) if header else ('.pxd', '.pyx'):
+            try:
+                source = read_resource(package, name + suffix)
+            except (OSError, ImportError):
+                return
+            if (alias in source or source_name in source
+                    or not _known_native_edges(source, package, modules, packages, native=True, shipped=True)):
+                return
+
+    for path, source in rewrites.items():
+        path.write_bytes(source)
+    providers.remove(provider)
+
+
+def install(providers, model_path):
+    """Copy each provider's .pyx/.pxd pair into the model package; returns the .pyx paths to compile.
+    A provider with only a .pxd is a header: the .pxd is copied and nothing is compiled for it."""
+    modules = []
+    for provider in sorted(providers):
+        package, _, name = provider.rpartition('.')
+        if not package:
+            raise ValueError('helper provider must belong to a package')
+        alias = module_name(provider)
+        try:
+            sources = {'.pyx': read_resource(package, name + '.pyx')}
+        except FileNotFoundError:
+            # a header: inline functions only, compiled into the modules that cimport it
+            (model_path / (alias + '.pxd')).write_bytes(read_resource(package, name + '.pxd'))
+            continue
+        sources['.pxd'] = read_resource(package, name + '.pxd')
+        for suffix, payload in sources.items():
+            (model_path / (alias + suffix)).write_bytes(payload)
+        modules.append(model_path.relative_to(model_path.parent)
+                       / (alias + '.pyx'))
+    return modules

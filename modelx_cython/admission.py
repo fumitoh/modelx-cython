@@ -72,6 +72,13 @@ def describe(module_infos):
                     if cache == 'dense' else [],
                     'exact_spill': cache == 'dense' and bool(cell.has_dense_spill),
                     'native_helpers': getattr(cell, 'native_helpers', []),
+                    'table_reads_typed': getattr(cell, 'table_reads_typed', 0),
+                    'table_reads_untyped': getattr(cell, 'table_reads_untyped', []),
+                    'record_reads_untyped': getattr(cell, 'record_reads_untyped', []),
+                    'table_reads_keys': getattr(cell, 'table_reads_keys', []),
+                    'row_fields_inlined': getattr(cell, 'row_fields_inlined', 0),   # row fields read without building the row
+                    'row_cell_inlined': getattr(cell, 'row_cell_inlined', False),
+                    'row_cell_kept': getattr(cell, 'row_cell_kept', None),
                     'native_expressions': getattr(cell, 'math_native', 0),
                     'expressions_untyped': getattr(cell, 'math_untyped', []),
                     'guarded_integer_ops': getattr(cell, 'guarded_integer_ops', 0),
@@ -255,7 +262,199 @@ def slow_paths(cell, cache):
         except Exception:       # an axis without bounds: the cache kind alone
             pass
         entries.append({'kind': 'hash-cache', 'detail': detail, 'per_step': per_step})
+    for key in getattr(cell, 'table_reads_keys', ()) or ():
+        if 'object (' in key:
+            entries.append({'kind': 'table-key-object', 'detail': key, 'per_step': per_step})
+    for entry in getattr(cell, 'record_reads_untyped', ()) or ():
+        # record field reads left on Python objects (no held record handle)
+        entries.append({'kind': 'record-read-object', 'detail': f"{entry['read']}: {entry['reason']}",
+                        'per_step': per_step})
     if per_step and cache != 'none' and cell.get_rettype_expr(c_style=True) == 'object':
         entries.append({'kind': 'object-return', 'detail': 'returns a Python object on every call '
                         '(boxed at the cell boundary)', 'per_step': per_step})
     return entries
+
+
+# ---------------------------------------------------------------- M1 table reads
+TABLE_READ_ATTRS = ('loc', 'at', 'index', 'iterrows')
+NOT_LOWERED = 'not lowered to a typed handle read; runs as a Python call'
+PANDAS_RECEIVER = ('receiver is a pandas DataFrame, Series or Index, not a helper Table: never lowered; '
+                   'pandas runs on every evaluation')
+TABLE_READ_WARNING = '{cell}: per-step table read is not typed: {read} (formula line {line}): {reason}'
+
+
+def untyped_read_warning(cell, entry):
+    """Build warning text for one per-step untyped read (an entry of table_reads_untyped)."""
+    return TABLE_READ_WARNING.format(cell=cell, **entry)
+
+
+def _binds_local(statement, local):
+    """Whether an Assign/AnnAssign binds only names tracked as receiver locals."""
+    import libcst as cst
+    targets = ([t.target for t in statement.targets] if isinstance(statement, cst.Assign)
+               else [statement.target])
+    return all(isinstance(t, cst.Name) and t.value in local for t in targets)
+
+
+class TableReadSite:
+    """One pandas-spelled read on a traced helper Table in a formula (before lowering)."""
+    __slots__ = ('node', 'kind', 'read', 'line')
+
+    def __init__(self, node, kind, read, line):
+        self.node, self.kind, self.read, self.line = node, kind, read, line
+
+    def entry(self, per_step, reason=None):
+        return {'read': self.read, 'kind': self.kind, 'line': self.line,
+                'per_step': per_step, 'reason': reason or NOT_LOWERED}
+
+
+def table_read_sites(node, resolver, cls_info):
+    """Report reads of traced pandas objects and their derived rows in source order."""
+    import libcst as cst
+    from libcst.metadata import MetadataWrapper, PositionProvider
+    from .usage import RESOLVED, _extract_self_chain, pandas_type_id
+
+    tables = set(getattr(resolver, 'pandas_results', {}))
+    refs = {name for name, ref in getattr(cls_info, 'refs', {}).items()
+            if getattr(ref, 'type_', None) is not None and pandas_type_id(ref.type_)}
+    if not tables and not refs:
+        return []
+
+    def receiver(expr, local):
+        if isinstance(expr, cst.Call) and not expr.args:
+            chain = _extract_self_chain(expr.func)
+            if isinstance(chain, list) and chain:
+                resolved, name = resolver.resolve_chain(cls_info.fqname, chain)
+                return resolved == RESOLVED and name in tables
+            return False
+        if isinstance(expr, cst.Attribute) and isinstance(expr.value, cst.Name):
+            return expr.value.value == 'self' and expr.attr.value in refs
+        return isinstance(expr, cst.Name) and expr.value in local
+
+    def derived(expr, local):
+        """A value read from a table receiver that is itself table-like (sub-table or row)."""
+        if receiver(expr, local):
+            return True
+        return (isinstance(expr, cst.Subscript) and isinstance(expr.value, cst.Attribute)
+                and expr.value.attr.value in ('loc', 'at') and receiver(expr.value.value, local))
+
+    class Locals(cst.CSTVisitor):
+        def __init__(self):
+            self.assigned = []      # (name, value)
+            self.rows = set()
+
+        def visit_Assign(self, node):
+            for target in node.targets:
+                if isinstance(target.target, cst.Name):
+                    self.assigned.append((target.target.value, node.value))
+
+        def visit_AnnAssign(self, node):
+            if isinstance(node.target, cst.Name) and node.value is not None:
+                self.assigned.append((node.target.value, node.value))
+
+        def _iterrows(self, target, iterable):
+            if (isinstance(iterable, cst.Call) and isinstance(iterable.func, cst.Attribute)
+                    and iterable.func.attr.value == 'iterrows' and isinstance(target, cst.Tuple)
+                    and len(target.elements) == 2 and isinstance(target.elements[1].value, cst.Name)):
+                self.assigned.append((target.elements[1].value.value, iterable.func.value))
+                self.rows.add(target.elements[1].value.value)
+
+        def visit_For(self, node):
+            self._iterrows(node.target, node.iter)
+
+        def visit_CompFor(self, node):
+            self._iterrows(node.target, node.iter)
+
+    found = Locals()
+    node.visit(found)
+    local, rows = set(), set()
+    changed = True
+    while changed:      # fixed point: locals assigned from other table locals
+        changed = False
+        for name, value in found.assigned:
+            if name not in local and derived(value, local):
+                local.add(name)
+                changed = True
+                if name in found.rows or not receiver(value, local - {name}):
+                    rows.add(name)      # .loc/.at result or iterrows row: may be a row
+
+    sites = []
+
+    bare = []      # receivers used as values, filtered once parents are known
+
+    class Sites(cst.CSTVisitor):
+        def visit_Attribute(self, expr):
+            if receiver(expr.value, local):
+                if expr.attr.value in TABLE_READ_ATTRS:
+                    sites.append((expr, expr.attr.value))
+                else:
+                    sites.append((expr, 'attribute'))
+            if receiver(expr, local):
+                bare.append(expr)
+
+        def visit_Subscript(self, expr):
+            if receiver(expr.value, local):
+                sites.append((expr, 'row' if isinstance(expr.value, cst.Name)
+                              and expr.value.value in rows else 'column'))
+
+        def visit_Call(self, expr):
+            if receiver(expr, local):
+                bare.append(expr)
+
+        def visit_Name(self, expr):
+            if receiver(expr, local):
+                bare.append(expr)
+
+    node.visit(Sites())
+    if not sites and not bare:
+        return []
+    module = cst.Module(body=[node])
+    wrapper = MetadataWrapper(module, unsafe_skip_copy=True)     # same node objects
+    positions = wrapper.resolve(PositionProvider)
+    first = positions[node.name].start.line
+    parents = {}
+
+    class Parents(cst.CSTVisitor):
+        def on_visit(self, child):
+            for grandchild in child.children:
+                parents[id(grandchild)] = child
+            return True
+
+    node.visit(Parents())
+    for expr in bare:
+        parent = parents.get(id(expr))
+        if isinstance(parent, (cst.Attribute, cst.Subscript)) and parent.value is expr:
+            continue        # a read already listed
+        if isinstance(parent, cst.Attribute) and parent.attr is expr:
+            continue        # an attribute name that happens to spell a local
+        if isinstance(parent, cst.AssignTarget) or (
+                isinstance(parent, (cst.Assign, cst.AnnAssign)) and getattr(parent, 'value', None) is expr
+                and _binds_local(parent, local)):
+            continue        # the local itself, or its binding: its uses are the sites
+        if isinstance(parent, cst.AnnAssign) and parent.target is expr:
+            continue
+        holder, up = expr, parent
+        while isinstance(up, (cst.Element, cst.Tuple, cst.List)):
+            holder, up = up, parents.get(id(up))
+        if isinstance(up, (cst.For, cst.CompFor)) and up.target is holder:
+            continue        # a loop target (the row of iterrows): its reads are the sites
+        sites.append((expr, 'use'))
+    if not sites:
+        return []
+    result = []
+    for expr, kind in sites:
+        shown = expr
+        for _ in range(2):      # T.loc[...]; T.index.max(); k in T.index stays T.index
+            parent = parents.get(id(shown))
+            if isinstance(parent, (cst.Subscript, cst.Call)) and (
+                    getattr(parent, 'value', None) is shown or getattr(parent, 'func', None) is shown):
+                shown = parent
+            elif isinstance(parent, cst.Attribute) and parent.value is shown:
+                shown = parent
+            else:
+                break
+        text = re.sub(r'\s*#[^\'"\n]*$', '', module.code_for_node(shown), flags=re.M)    # comments
+        text = ' '.join(text.replace('( ', '(').replace('[ ', '[').split()).replace('( ', '(').replace('[ ', '[')
+        result.append(TableReadSite(expr, kind, text, positions[expr].start.line - first + 1))
+    result.sort(key=lambda site: site.line)
+    return result
