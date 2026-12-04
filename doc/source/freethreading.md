@@ -80,6 +80,36 @@ compatible re-enables the GIL when it is imported, with a warning; pandas 2
 is one such package.  Set the environment variable `PYTHON_GIL=0` to keep
 the GIL disabled in that case.
 
+(collect)=
+## Collect
+
+A Space declared with modelx's `Space.set_collect` is exported with a `collect()` method. The
+compiler evaluates each coordinate in a private ItemSpace and releases it after the outputs have
+been validated and detached. Direct calls keep their own ItemSpaces and cached values.
+
+For supported numeric layouts, the compiled collector writes individual values into native
+storage and adds numeric sums in worker-local slots. Parallel floating-point sums can differ
+from the exported result by rounding, and parallel native evaluation can report the first
+failure encountered by any worker. The generic path uses modelx's accumulator in domain order.
+
+The number of worker threads is the spec key `collect_workers` (default 1), and at run time
+the attribute `_mx_collect_workers` of the compiled model object, which overrides it:
+
+```python
+from TradLife_A_nomx_cy import mx_model
+mx_model._mx_collect_workers = 4
+total = mx_model.Book.total()      # a Cells that calls Projection.collect()
+```
+
+Workers run concurrently on free-threaded Python. With the GIL enabled, evaluation runs on
+the caller's thread. When multiple workers are configured for multiple coordinates, a
+Reference to an unlocked shared Space or one of its bound Cells raises `ValueError` on every
+interpreter build. Formulas that read `_model`, `_parent` or `_space` also raise under that
+configuration. Shared Spaces can be exported in `locked_spaces` as above.
+
+`collect()` belongs to the declared Space. Its ItemSpaces have no `collect`, in live modelx, in
+the export and in the compiled model alike: reading it raises `AttributeError`.
+
 ## What the compiled model guarantees
 
 The compiled model keeps the guarantees of the exported model: the cells of
@@ -96,6 +126,11 @@ own attribute and dict accesses.  In the compiled model the attributes of
 a Space are C struct fields whose reference counting is not synchronized,
 so an unlocked Space shared between threads can corrupt memory.  Lock
 every Space that several threads call.
+
+A compiled model has no clear, as upstream modelx-cython: to run with other
+inputs, bind them on a new model instance.  Assigning a Reference while
+other threads evaluate the model is not synchronized; bind the inputs
+before the run starts.
 
 ## How locked Spaces are translated
 

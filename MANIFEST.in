@@ -1,1 +1,4 @@
 include modelx_cython/*.pxd
+include modelx_cython/*.pyx
+include modelx_cython/runtime/_native_math.pxd
+include modelx_cython/runtime/_native_math.pyx

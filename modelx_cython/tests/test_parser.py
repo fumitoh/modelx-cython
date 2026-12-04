@@ -71,6 +71,63 @@ def test_locked_classes():
     assert visitor.kwarg_called_names == set()
 
 
+def test_exported_dynamic_ref_storage():
+    source = textwrap.dedent('''\
+        class _c_Actual:
+            __slots__ = ("__dict__",)
+
+            def __init__(self, parent):
+                pass
+
+        class _c_Static:
+            __slots__ = ("name",)
+        ''')
+    visitor = ModuleVisitor(module="M._mx_classes", source=source)
+
+    assert visitor.dynamic_ref_classes == {"_c_Actual"}
+    assert visitor.spaces == {}
+
+
+def test_only_the_generated_collect_property_is_excluded_from_cells():
+    source = textwrap.dedent('''\
+        class _c_Collected:
+            def __init__(self, parent):
+                self._mx_collect_cache = {}
+
+            @property
+            def collect(self):
+                if self._mx_roots:
+                    raise AttributeError('no Collect on an ItemSpace')
+                return self._mx_collect_run
+
+            @decorate
+            def value(self, t):
+                return t
+
+        class _c_Collision:
+            def __init__(self, parent):
+                self._mx_collect_cache = {}
+
+            @property
+            def collect(self):
+                return 3
+
+            @property
+            def _mx_collect(self):
+                return self._mx_collect_run
+
+        class _c_Ordinary:
+            @property
+            def collect(self):
+                return self._mx_collect_run
+        ''')
+    visitor = ModuleVisitor(module="M._mx_classes", source=source)
+    assert set(visitor.cells_info["_c_Collected"]) == {"value"}
+    assert set(visitor.cells_info["_c_Collision"]) == {"collect"}
+    assert set(visitor.cells_info["_c_Ordinary"]) == {"collect"}
+    assert visitor.collect_accessors == {"_c_Collected": {"collect"}, "_c_Collision": {"_mx_collect"}}
+
+
 # --------------------------------------------------------------------
 # Parameters a formula binds again
 

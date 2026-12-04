@@ -8,6 +8,9 @@ To install modelx-cython, run the following command:
 $ pip install modelx-cython
 ```
 
+To build models on a free-threaded interpreter, install with
+`pip install 'modelx-cython[free-threaded]'`. This selects Cython 3.3.2 or later.
+
 If you are on Anaconda, install it from conda-forge instead:
 
 ```console
@@ -17,22 +20,29 @@ $ conda install -c conda-forge modelx-cython
 Installing the package makes the {doc}`mx2cy <cli>` command available as an
 executable script.
 
+For a source build before a Collect-capable modelx release is available, build
+and install both checkouts together. Supply a modelx checkout that implements
+`Space.set_collect()` and the version-1 exported Collect hook.
+
+```console
+$ python -m pip install /path/to/modelx /path/to/modelx-cython
+```
+
+On free-threaded Python, select `/path/to/modelx-cython[free-threaded]` as
+the compiler argument.
+
 ## Requirements
 
-modelx-cython requires Python 3.8 or newer, and depends on the following
+modelx-cython requires Python 3.10 or newer, and depends on the following
 packages, which are installed automatically when you install modelx-cython
 with `pip` or `conda`:
 
-* [modelx](https://github.com/fumitoh/modelx) v0.23.0+ — for exporting
-  models to pure-Python packages.  From v0.33.0 modelx declares
-  `__slots__` on the exported Space classes by default; modelx-cython
-  translates either style, but with modelx-cython v0.0.9 or older the
-  model must be exported with `export(path, use_slots=False)`.  A model
-  exported with `locked_spaces` (modelx v0.33.0+, see
-  {doc}`freethreading`) needs modelx-cython v0.1.0 or later.
-* [Cython](https://cython.org/) v3.2.0+ — for compiling the translated
-  models; the generated build script sets the `freethreading_compatible`
-  directive, which older Cython versions do not know
+* [modelx](https://github.com/fumitoh/modelx) `>=0.33.1.dev0` — for exporting
+  models to pure-Python packages, with or without `__slots__` on the Space
+  classes
+* [Cython](https://cython.org/) v3.2.4+ — for compiling the translated
+  models. The generated build script sets the `freethreading_compatible`
+  directive.
 * [setuptools](https://setuptools.pypa.io/) — for building the extension
   modules
 * [libcst](https://libcst.readthedocs.io/) — for parsing and transforming
@@ -40,6 +50,8 @@ with `pip` or `conda`:
 * [MonkeyType](https://monkeytype.readthedocs.io/) — for tracing runtime
   types
 * [NumPy](https://numpy.org/) — for handling array-valued cells
+
+For models exported with `locked_spaces`, see {doc}`freethreading`.
 
 ## C compiler
 
