@@ -135,7 +135,7 @@ class RuntimeCellsInfo:     # TODO: Create base class RuntimeBaseMemberInfo
     module : str
         Dotted name of the module defining the method.
     arg_types : dict of str to type
-        Merged argument types, excluding ``self``.
+        Merged argument types, excluding ``_self``.
     max_args : dict of str to int
         Largest value observed for each integral argument.
     ret_type : ReturnTypeInfo
@@ -143,7 +143,7 @@ class RuntimeCellsInfo:     # TODO: Create base class RuntimeBaseMemberInfo
     """
     name: str
     module: str
-    arg_types: Dict[str, type]  # without self
+    arg_types: Dict[str, type]  # without _self
     max_args: Dict[str, int]
     ret_type: ReturnTypeInfo
 
@@ -170,7 +170,7 @@ class RuntimeCellsInfo:     # TODO: Create base class RuntimeBaseMemberInfo
         Returns
         -------
         bool
-            ``True`` when at least one non-``self`` argument type was
+            ``True`` when at least one non-``_self`` argument type was
             recorded.
         """
         return bool(len(self.arg_types))
@@ -218,7 +218,7 @@ class RuntimeCellsInfo:     # TODO: Create base class RuntimeBaseMemberInfo
 def _add_arg_vals(arg_type_val: Dict[str, Dict[type, Any]], trace) -> bool:
     """Record the argument values of ``trace`` in ``arg_type_val``.
 
-    ``arg_type_val`` maps each argument, ``self`` excluded, to its
+    ``arg_type_val`` maps each argument, ``_self`` excluded, to its
     observed types, each mapped to the value quoted for it: the first
     value seen, or for an integral type the largest.  Returns whether
     ``arg_type_val`` changed: a new type, or a larger integral value.
@@ -632,17 +632,17 @@ def is_uncached_cells_code(code: CodeType) -> bool:
 
     modelx exports a cached cells as a ``_f_<name>`` formula method plus
     a public ``<name>`` method that looks up the cache and calls
-    ``self._f_<name>`` on a miss.  An uncached cells has no ``_f_``
+    ``_self._f_<name>`` on a miss.  An uncached cells has no ``_f_``
     method: its public ``<name>`` method is the formula itself.  So a
     method with a user-defined name whose code does not refer to
     ``_f_<name>`` is an uncached cells, provided it is a method defined
-    directly in a space class (first parameter ``self``; on Python 3.11
+    directly in a space class (first parameter ``_self``; on Python 3.11
     and later also a qualified name ``_c_<Space>.<name>``) and not a
     function nested in a formula, nor a lambda or generator expression,
     whose names are not identifiers.  A formula cannot refer to
     ``_f_<name>`` itself, because modelx names never start with an
     underscore.  Before Python 3.11 a module-level function whose first
-    parameter is ``self`` passes these tests too; exported
+    parameter is ``_self`` passes these tests too; exported
     ``_mx_classes.py`` and ``_mx_model.py`` modules define none.
 
     Parameters
@@ -790,7 +790,7 @@ class MxCallTraceLogger(CallTraceLogger):
         """Aggregate the accumulated traces into runtime info objects.
 
         Traces of ``_mx_assign_refs`` provide refs: each user-defined
-        attribute of the traced ``self`` (taken from the first trace
+        attribute of the traced ``_self`` (taken from the first trace
         only) becomes a :class:`RuntimeRefInfo` in ``ref_info``.  All
         other traces (formula methods, space ``__call__`` methods and
         the public methods of uncached cells admitted by the code

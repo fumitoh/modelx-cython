@@ -848,7 +848,7 @@ class ClassInfo:
         """Whether the space was exported with ``locked_spaces``.
 
         Read from the source: a locked space class assigns
-        ``self._mx_lock`` in its ``__init__``
+        ``_self._mx_lock`` in its ``__init__``
         (:attr:`~modelx_cython.parser.ModuleVisitor.locked_classes`).
         """
         return self.name in self.visitor.locked_classes

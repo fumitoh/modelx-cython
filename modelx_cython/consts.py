@@ -43,7 +43,7 @@ HAS_PREF : str
     ``"_has_"``.  Prefix of boolean instance attributes recording
     whether the corresponding ``_v_`` cache entry holds a value.
 MX_SELF : str
-    ``"self"``.  Name of the instance parameter in generated
+    ``"_self"``.  Name of the instance parameter in generated
     methods.
 MX_MODEL_MOD : str
     ``"_mx_model"``.  Module defining the model class.
@@ -87,7 +87,7 @@ SPACE_PREF = "_c_"
 FORMULA_PREF = "_f_"
 VAR_PREF = "_v_"
 HAS_PREF = "_has_"
-MX_SELF = "self"
+MX_SELF = "_self"
 
 MX_MODEL_MOD = FILE_PREF + "model"
 MX_SPACE_MOD = FILE_PREF + "classes"

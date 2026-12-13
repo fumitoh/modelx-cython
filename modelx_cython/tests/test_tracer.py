@@ -16,7 +16,7 @@ from modelx_cython.tracer import (
 from modelx_cython.monkeytype_tracing import CallTrace
 
 
-def foo(self, i):
+def foo(_self, i):
     pass
 
 
@@ -24,7 +24,7 @@ FOO = foo.__module__ + ".foo"
 
 
 def make_trace(ret_val, i):
-    return CallTrace(foo, {"self": None, "i": i}, ret_val=ret_val)
+    return CallTrace(foo, {"_self": None, "i": i}, ret_val=ret_val)
 
 
 @pytest.mark.parametrize("ret_vals", [
@@ -211,36 +211,36 @@ def test_mxobj_outside_the_model_package_is_not_detected():
 EXPORTED_CLASSES = '''
 class _c_Space1:
 
-    def _f_cached(self, t):
+    def _f_cached(_self, t):
         return t
 
-    def uncached(self, x):
-        def helper(self):
+    def uncached(_self, x):
+        def helper(_self):
             return 1
-        return x * helper(self) + sum(i for i in range(2)) + (lambda: 0)()
+        return x * helper(_self) + sum(i for i in range(2)) + (lambda: 0)()
 
-    def cached(self, t):
-        if t in self._v_cached:
-            return self._v_cached[t]
+    def cached(_self, t):
+        if t in _self._v_cached:
+            return _self._v_cached[t]
         else:
-            val = self._f_cached(t)
-            self._v_cached[t] = val
+            val = _self._f_cached(t)
+            _self._v_cached[t] = val
             return val
 
-    def __call__(self, i):
-        return self
+    def __call__(_self, i):
+        return _self
 
-    def __init__(self):
+    def __init__(_self):
         pass
 
-    def _mx_assign_refs(self, io_data, pickle_data):
+    def _mx_assign_refs(_self, io_data, pickle_data):
         pass
 
-    def _mx_copy_refs(self, base, base_root):
+    def _mx_copy_refs(_self, base, base_root):
         pass
 
 
-def module_func(self):
+def module_func(_self):
     return 1
 '''
 
@@ -266,7 +266,7 @@ def test_code_filter_admits_uncached_cells_only():
     admitted = {k for k, code in codes.items() if filt(code)}
     if sys.version_info < (3, 11):
         # Without co_qualname (added in Python 3.11), a module-level
-        # function whose first parameter is ``self`` cannot be told from
+        # function whose first parameter is ``_self`` cannot be told from
         # a method, so its exclusion is asserted on 3.11 and later only.
         # Exported _mx_classes.py and _mx_model.py modules define no
         # module-level functions, so this does not arise in practice.

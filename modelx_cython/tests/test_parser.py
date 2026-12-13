@@ -9,52 +9,52 @@ SOURCE = textwrap.dedent('''\
 
     class _c_Data(_mx_sys.BaseSpace):
 
-        def __init__(self, parent):
-            self._space = self
-            self._parent = parent
-            self._model = parent._model
-            self._name = "Data"
-            self.Child = _m_Data._mx_classes._c_Child(self)
-            self._mx_spaces = {'Child': self.Child}
-            self._mx_roots = []
+        def __init__(_self, parent):
+            _self._space = _self
+            _self._parent = parent
+            _self._model = parent._model
+            _self._name = "Data"
+            _self.Child = _m_Data._mx_classes._c_Child(_self)
+            _self._mx_spaces = {'Child': _self.Child}
+            _self._mx_roots = []
             # Lock shared by the locked Spaces
-            self._mx_lock = self._model._mx_lock
+            _self._mx_lock = _self._model._mx_lock
             # Cache variables
-            self._v_rate = {}
+            _self._v_rate = {}
 
-        def _f_rate(self, t):
+        def _f_rate(_self, t):
             return t
 
-        def rate(self, t):
-            if t in self._v_rate:
-                return self._v_rate[t]
-            with self._mx_lock:
-                if t in self._v_rate:
-                    return self._v_rate[t]
-                val = self._f_rate(t)
-                self._v_rate[t] = val
+        def rate(_self, t):
+            if t in _self._v_rate:
+                return _self._v_rate[t]
+            with _self._mx_lock:
+                if t in _self._v_rate:
+                    return _self._v_rate[t]
+                val = _self._f_rate(t)
+                _self._v_rate[t] = val
                 return val
 
 
     class _c_Projection(_mx_sys.BaseSpace):
 
-        def __init__(self, parent):
-            self._space = self
-            self._parent = parent
-            self._model = parent._model
-            self._name = "Projection"
-            self._mx_roots = []
-            self._v_pv = {}
+        def __init__(_self, parent):
+            _self._space = _self
+            _self._parent = parent
+            _self._model = parent._model
+            _self._name = "Projection"
+            _self._mx_roots = []
+            _self._v_pv = {}
 
-        def _f_pv(self, t):
+        def _f_pv(_self, t):
             return t
 
-        def pv(self, t):
-            if t in self._v_pv:
-                return self._v_pv[t]
+        def pv(_self, t):
+            if t in _self._v_pv:
+                return _self._v_pv[t]
             else:
-                val = self._f_pv(t)
-                self._v_pv[t] = val
+                val = _self._f_pv(t)
+                _self._v_pv[t] = val
                 return val
     ''')
 
@@ -81,7 +81,7 @@ from modelx_cython.parser import collect_param_rebinds
 
 
 def rebinds(body, params=("t", "x")):
-    src = f"def _f_f(self, {', '.join(params)}):\n" + "".join(
+    src = f"def _f_f(_self, {', '.join(params)}):\n" + "".join(
         "    " + line + "\n" for line in body.splitlines())
     result = collect_param_rebinds(cst.parse_statement(src), params)
     return {p: [cst.Module([]).code_for_node(v)
@@ -117,7 +117,7 @@ def rebinds(body, params=("t", "x")):
     ("def g():\n    nonlocal t\n    t = 2.5\ng()\nreturn t",
      {"t": ["a nonlocal statement"]}),
     # attributes and subscripts bind no name
-    ("self.t = 1\nx[0] = 1\nreturn t", {}),
+    ("_self.t = 1\nx[0] = 1\nreturn t", {}),
 ])
 def test_collect_param_rebinds(body, expected):
     assert rebinds(body) == expected
@@ -127,14 +127,14 @@ def test_visitor_records_rebinds_of_formulas_and_uncached_cells():
     src = '''
 class _c_Space1:
 
-    def _f_cached(self, t):
+    def _f_cached(_self, t):
         t = t / 2
         return t
 
-    def cached(self, t):
-        return self._f_cached(t)
+    def cached(_self, t):
+        return _self._f_cached(t)
 
-    def uncached(self, rate, k=0.5):
+    def uncached(_self, rate, k=0.5):
         rate = rate / 100
         return rate * k
 '''

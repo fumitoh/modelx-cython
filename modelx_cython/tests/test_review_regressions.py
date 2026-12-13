@@ -8,7 +8,7 @@ from modelx_cython.tracer import MxCallTraceLogger, RuntimeCellsInfo
 from modelx_cython.monkeytype_tracing import CallTrace
 
 
-def foo(self, i):
+def foo(_self, i):
     pass
 
 
@@ -16,7 +16,7 @@ FOO = foo.__module__ + ".foo"
 
 
 def make_trace(ret_val, i):
-    return CallTrace(foo, {"self": None, "i": i}, ret_val=ret_val)
+    return CallTrace(foo, {"_self": None, "i": i}, ret_val=ret_val)
 
 
 def test_dedup_keeps_varying_return_messages(caplog):
@@ -102,4 +102,4 @@ def test_uncached_cells_typing_keeps_compilable_signatures(tmp_path):
         encoding="utf-8")
     assert "y: _mx_cy.double=None" not in src
     assert "k: _mx_cy.longlong=0.5" not in src
-    assert "def r(self, rate: _mx_cy.longlong)" not in src
+    assert "def r(_self, rate: _mx_cy.longlong)" not in src
