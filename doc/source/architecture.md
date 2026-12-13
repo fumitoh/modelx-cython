@@ -47,7 +47,7 @@ Running `mx2cy Model_nomx` executes the following phases, orchestrated by
    tracing finishes, {py:class}`~modelx_cython.tracer.MxCallTraceLogger`
    condenses the traces into per-cells type summaries
    ({py:class}`~modelx_cython.tracer.RuntimeCellsInfo`), reference-value
-   types read off the traced `self` from either its `__dict__` or its
+   types read off the traced `_self` from either its `__dict__` or its
    slots, and space parameter types, and records the maximum observed
    value of every integer argument.
 
@@ -249,7 +249,7 @@ in the compiled model either.
 
 The tracer records an uncached cells through its public method:
 {py:class}`~modelx_cython.tracer.MxCodeFilter` admits a method of a space
-class with a user-defined name whose code does not call `self._f_<name>`,
+class with a user-defined name whose code does not call `_self._f_<name>`,
 which is what the public method of a *cached* cells does (see
 {py:func}`~modelx_cython.tracer.is_uncached_cells_code`).  The public
 methods of cached cells are not traced: they run on every cache hit, and
@@ -261,7 +261,7 @@ the method becomes a typed `cpdef` without a cache:
 
 ```python
 @_mx_cy.ccall
-def scale(self, x: _mx_cy.double) -> _mx_cy.double:
+def scale(_self, x: _mx_cy.double) -> _mx_cy.double:
     return x * 2.0
 ```
 
@@ -289,7 +289,7 @@ silently: the sample must cover the types the model is used with.
 ### Locked spaces
 
 A space that modelx exported with `locked_spaces` (see
-{doc}`freethreading`) assigns `self._mx_lock = self._model._mx_lock` in
+{doc}`freethreading`) assigns `_self._mx_lock = _self._model._mx_lock` in
 its `__init__`; {py:class}`~modelx_cython.parser.ModuleVisitor` records
 such classes in `locked_classes`, and
 {py:attr}`ClassInfo.is_locked <modelx_cython.builder.ClassInfo.is_locked>`
@@ -307,15 +307,15 @@ whose plain load and store carry no ordering:
 
 ```python
 @_mx_cy.ccall
-def scale(self) -> _mx_cy.double:
-    if _mx_sys._mx_load_flag(_mx_cy.address(self._has_scale)):
-        return self._v_scale
-    with self._mx_lock:
-        if self._has_scale:
-            return self._v_scale
-        val = self._f_scale()
-        self._v_scale = val
-        _mx_sys._mx_store_flag(_mx_cy.address(self._has_scale), True)
+def scale(_self) -> _mx_cy.double:
+    if _mx_sys._mx_load_flag(_mx_cy.address(_self._has_scale)):
+        return _self._v_scale
+    with _self._mx_lock:
+        if _self._has_scale:
+            return _self._v_scale
+        val = _self._f_scale()
+        _self._v_scale = val
+        _mx_sys._mx_store_flag(_mx_cy.address(_self._has_scale), True)
         return val
 ```
 
@@ -326,7 +326,7 @@ CPython's `pyatomic.h`, elsewhere plain accesses.  The value is stored
 before the flag, so a reader that sees the flag without the lock sees the
 value.  A dict-cached cells keeps the exported body, whose dict operations
 CPython synchronizes on its own, and `remove_cache_assigns` leaves its
-`self._v_<name> = {}` in `__init__` instead of the lazy initialization
+`_self._v_<name> = {}` in `__init__` instead of the lazy initialization
 that unlocked classes get in `_add_dict_assign`.  `__call__` keeps the
 exported body as well.  The generated `setup.py` always sets the Cython
 directive `freethreading_compatible`, so that importing a compiled model
