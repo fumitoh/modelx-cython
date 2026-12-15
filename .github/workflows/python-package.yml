@@ -14,22 +14,17 @@ jobs:
   unit:
     # These tests neither translate nor compile a model, so they cost seconds
     # and run on the whole matrix.
-    # macos-latest is arm64, where the newest 3.9 asset in
-    # actions/python-versions is 3.9.13 from 2022 against 3.9.25 on linux and
-    # windows, so that one cell is left out rather than testing a stale build.
-    # actions/python-versions also has no 3.9 build for ubuntu 26.04 (3.10 and
-    # up have one), so when ubuntu-latest moves the 3.9 cells here and in
-    # integration need pinning to ubuntu-24.04, or the floor raising.
+    # No Python 3.9, here or in integration: ubuntu-latest is Ubuntu 26.04,
+    # for which actions/python-versions has no 3.9 build, and lifelib, which
+    # integration installs, requires 3.10 or later.
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
         os: ["ubuntu-latest", "macos-latest", "windows-latest"]
-        exclude:
-          - {os: "macos-latest", python-version: "3.9"}
     steps:
     - uses: actions/checkout@v4
     - name: Set up Python ${{ matrix.python-version }}
@@ -70,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{os: "ubuntu-latest", python-version: "3.9"},
+        include: [{os: "ubuntu-latest", python-version: "3.10"},
                   {os: "ubuntu-latest", python-version: "3.11"},
                   {os: "ubuntu-latest", python-version: "3.13"},
                   {os: "ubuntu-latest", python-version: "3.14"},
