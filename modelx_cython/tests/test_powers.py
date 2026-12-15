@@ -51,25 +51,25 @@ def kind():
     ("t ** 2", KIND_INT),
     ("x ** 2", KIND_FLOAT),
     # resolved through the model
-    ("self.rate(t)", KIND_FLOAT),
-    ("self.count(t)", KIND_INT),
-    ("1 + self.rate(t)", KIND_FLOAT),
-    ("self.rate_ref", KIND_FLOAT),
-    ("self.n_ref", KIND_INT),
+    ("_self.rate(t)", KIND_FLOAT),
+    ("_self.count(t)", KIND_INT),
+    ("1 + _self.rate(t)", KIND_FLOAT),
+    ("_self.rate_ref", KIND_FLOAT),
+    ("_self.n_ref", KIND_INT),
     # nothing is assumed about anything else
-    ("self.arr(t)", KIND_UNKNOWN),
-    ("self.table", KIND_UNKNOWN),
-    ("self.arr(t)[0]", KIND_UNKNOWN),
-    ("self.other.rate(t)", KIND_UNKNOWN),
+    ("_self.arr(t)", KIND_UNKNOWN),
+    ("_self.table", KIND_UNKNOWN),
+    ("_self.arr(t)[0]", KIND_UNKNOWN),
+    ("_self.other.rate(t)", KIND_UNKNOWN),
     ("local", KIND_UNKNOWN),
     ("len(y)", KIND_UNKNOWN),
-    ("self.np.exp(x)", KIND_UNKNOWN),
+    ("_self.np.exp(x)", KIND_UNKNOWN),
     ("x + local", KIND_UNKNOWN),
     # true division yields a float only for operands that are numbers at
     # all: an unknown operand must win over the Divide shortcut, or an
     # array divided by an int would count as a floating exponent
     ("local / 12", KIND_UNKNOWN),
-    ("self.arr(t) / 12", KIND_UNKNOWN),
+    ("_self.arr(t) / 12", KIND_UNKNOWN),
     ("t & 1", KIND_UNKNOWN),
     ('"s"', KIND_UNKNOWN),
 ])
@@ -119,7 +119,7 @@ def _rewrite(body: str) -> str:
         refs_by_class={CLS: {}},
         spaces_by_class={CLS: {}},
     )
-    func = cst.parse_statement(f"def _f_target(self, t, x):\n    {body}\n")
+    func = cst.parse_statement(f"def _f_target(_self, t, x):\n    {body}\n")
     out = rewrite_powers(
         func, resolver,
         cells_kinds={RATE: KIND_FLOAT, ARR: KIND_UNKNOWN},
@@ -133,8 +133,8 @@ def _rewrite(body: str) -> str:
 @pytest.mark.parametrize("body", [
     # the shape from issue #49: without the rewrite Cython rejects this
     # with "complex types are unordered"
-    "return max((1 + self.rate(t)) ** (1 / 12) - 1, 0.003)",
-    "return 1 - (1 - self.rate(t)) ** (1 / 12)",
+    "return max((1 + _self.rate(t)) ** (1 / 12) - 1, 0.003)",
+    "return 1 - (1 - _self.rate(t)) ** (1 / 12)",
     "return x ** 0.5",
     "return x ** (t / 12)",
     "return 2 ** (1 / 12)",
@@ -153,8 +153,8 @@ def test_floating_exponent_is_rewritten(body):
     "return x ** 2",
     "return x ** t",
     # an operand with no sampled C type is never rewritten through
-    "return self.arr(t) ** 0.5",
-    "return self.arr(t)[0] ** 0.5",
+    "return _self.arr(t) ** 0.5",
+    "return _self.arr(t)[0] ** 0.5",
     "return local ** 0.5",
     "return x ** local",
     # a construct that binds names of its own can shadow a parameter, and
@@ -183,7 +183,7 @@ def test_nested_powers_are_both_rewritten():
 
 def test_without_a_resolver_nothing_is_rewritten():
     func = cst.parse_statement(
-        "def _f_target(self, t, x):\n    return x ** 0.5\n")
+        "def _f_target(_self, t, x):\n    return x ** 0.5\n")
     out = rewrite_powers(func, None, {}, {}, CLS, _FakeCells())
     assert out is func
 
@@ -268,8 +268,8 @@ def test_kind_maps_feed_the_classifier():
                       {CLS: {}}),
         cells_kinds, ref_kinds, CLS, {},
     )
-    assert kind.kind(cst.parse_expression("self.rate(0)")) == KIND_FLOAT
-    assert kind.kind(cst.parse_expression("self.rate_ref")) == KIND_FLOAT
+    assert kind.kind(cst.parse_expression("_self.rate(0)")) == KIND_FLOAT
+    assert kind.kind(cst.parse_expression("_self.rate_ref")) == KIND_FLOAT
 
 
 # --------------------------------------------------------------------
@@ -287,7 +287,7 @@ def make_rebound(body, arg_types, has_formula_def=True):
     """Module infos with one cells ``target(t, x)`` whose formula is
     ``body``, traced with ``arg_types``"""
     params = list(arg_types)
-    src = f"def _f_target(self, {', '.join(params)}):\n" + "".join(
+    src = f"def _f_target(_self, {', '.join(params)}):\n" + "".join(
         "    " + line + "\n" for line in body.splitlines())
     lx = LexicalCellsInfo("Model_nomx._mx_classes", "_c_Space1", "target",
                           params)
@@ -313,7 +313,7 @@ def make_rebound(body, arg_types, has_formula_def=True):
     # bound to values provably of the parameter's C type: kept
     ("t = t - 1\nreturn t", {"t": int}, True),
     ("t += 1\nt //= 2\nt = -t % 3\nreturn t", {"t": int}, True),
-    ("x = x / 100\nx = t\nx = self.rate() * 2\nreturn x",
+    ("x = x / 100\nx = t\nx = _self.rate() * 2\nreturn x",
      {"t": int, "x": float}, True),
     ("x **= 0.5\nreturn x", {"x": float}, True),
     # not provably: object
@@ -322,7 +322,7 @@ def make_rebound(body, arg_types, has_formula_def=True):
     ("t = 2 ** -t\nreturn t", {"t": int}, False),    # a double in Cython
     ("t **= 2\nreturn t", {"t": int}, False),
     ("t = max(t, 0.5)\nreturn t", {"t": int}, False),
-    ("t = self.rate()\nreturn t", {"t": int}, False),
+    ("t = _self.rate()\nreturn t", {"t": int}, False),
     ("x = None\nreturn x", {"x": float}, False),
     ("for x in range(3):\n    pass\nreturn x", {"x": float}, False),
     ("b = not b\nreturn b", {"b": bool}, False),

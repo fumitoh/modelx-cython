@@ -134,8 +134,8 @@ class CellsResolver:
         cls_fqname : str
             Fqname of the mx_class in which the call site occurs.
         chain : sequence of str
-            Attribute names after ``self``, e.g. ``["bar", "qux"]`` for
-            ``self.bar.qux(...)``.
+            Attribute names after ``_self``, e.g. ``["bar", "qux"]`` for
+            ``_self.bar.qux(...)``.
 
         Returns
         -------
@@ -172,7 +172,7 @@ class CellsResolver:
         return NOT_CELLS, ""                # itemspace call, non-cells attribute
 
     def is_scalar_ref(self, cls_fqname: str, chain: Sequence[str]) -> bool:
-        """Whether a non-call attribute chain rooted at self names a ref
+        """Whether a non-call attribute chain rooted at ``_self`` names a ref
         whose sampled value is a plain number."""
         cur = cls_fqname
         for attr in chain[:-1]:
@@ -205,8 +205,8 @@ class _Unresolved:
 def _extract_self_chain(
     func: cst.BaseExpression,
 ) -> Union[List[str], _Unresolved, None]:
-    """["bar", "Qux", "qux"] for self.bar.Qux.qux; _Unresolved(called name)
-    for attribute chains not rooted at self; None for non-attribute callees."""
+    """["bar", "Qux", "qux"] for _self.bar.Qux.qux; _Unresolved(called name)
+    for attribute chains not rooted at _self; None for non-attribute callees."""
     if not isinstance(func, cst.Attribute):
         return None
     names = []
@@ -276,7 +276,7 @@ class UsageClassifier:
         """Classify one call site found in the class ``cls_fqname``.
 
         Non-attribute callees are ignored. Attribute chains not rooted
-        at self, and self-rooted chains that cannot be resolved, poison
+        at ``_self``, and self-rooted chains that cannot be resolved, poison
         every candidate whose name matches the called name. Chains that
         resolve to a candidate cells have their use classified and, if
         not proven to be element access, marked unsafe.
@@ -369,7 +369,7 @@ class UsageClassifier:
     @staticmethod
     def _is_store_target(visitor: "UsageVisitor", node: cst.CSTNode) -> bool:
         """Whether the completed subscript is written to or deleted, as in
-        'self.arr()[t] = v', '+=', 'del self.arr()[t]' or unpacking."""
+        '_self.arr()[t] = v', '+=', 'del _self.arr()[t]' or unpacking."""
         parent = visitor.get_parent(node, level=1)
         while isinstance(
                 parent, (cst.Element, cst.Tuple, cst.List, cst.StarredElement)):

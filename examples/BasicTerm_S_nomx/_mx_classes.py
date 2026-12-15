@@ -51,111 +51,137 @@ _v_space_params_Projection = [
 
 class _c_Projection(_mx_sys.BaseSpace):
 
-    def __init__(self, parent):
+    __slots__ = (
+        '_space', '_parent', '_model', '_name', '_mx_cells',
+        '_mx_is_cells_set', '_mx_roots', '_mx_spaces', '_v_age',
+        '_v_age_at_entry', '_has_age_at_entry', '_v_check_pv_net_cf',
+        '_has_check_pv_net_cf', '_v_claim_pp', '_v_claims', '_v_commissions',
+        '_v_disc_factors', '_has_disc_factors', '_v_disc_rate_mth',
+        '_has_disc_rate_mth', '_v_duration', '_v_expense_acq',
+        '_has_expense_acq', '_v_expense_maint', '_has_expense_maint',
+        '_v_expenses', '_v_inflation_factor', '_v_inflation_rate',
+        '_has_inflation_rate', '_v_lapse_rate', '_v_loading_prem',
+        '_has_loading_prem', '_v_model_point', '_has_model_point',
+        '_v_mort_rate', '_v_mort_rate_mth', '_v_net_cf', '_v_net_premium_pp',
+        '_has_net_premium_pp', '_v_policy_term', '_has_policy_term',
+        '_v_pols_death', '_v_pols_if', '_v_pols_if_init', '_has_pols_if_init',
+        '_v_pols_lapse', '_v_pols_maturity', '_v_premium_pp',
+        '_has_premium_pp', '_v_premiums', '_v_proj_len', '_has_proj_len',
+        '_v_pv_claims', '_has_pv_claims', '_v_pv_commissions',
+        '_has_pv_commissions', '_v_pv_expenses', '_has_pv_expenses',
+        '_v_pv_net_cf', '_has_pv_net_cf', '_v_pv_pols_if', '_has_pv_pols_if',
+        '_v_pv_premiums', '_has_pv_premiums', '_v_result_cf', '_has_result_cf',
+        '_v_result_pv', '_has_result_pv', '_v_sex', '_has_sex',
+        '_v_sum_assured', '_has_sum_assured', 'disc_rate_ann',
+        'model_point_table', 'mort_table', 'pd', 'point_id', 'np',
+        '_mx_itemspaces',
+    )
+
+    def __init__(_self, parent):
 
         # modelx variables
-        self._space = self
-        self._parent = parent
-        self._model = parent._model
-        self._name = "Projection"
+        _self._space = _self
+        _self._parent = parent
+        _self._model = parent._model
+        _self._name = "Projection"
 
 
-        self._mx_spaces = {
+        _self._mx_spaces = {
 
         }
 
-        self._mx_cells = {}     # Populated on calling self._cells
-        self._mx_is_cells_set = False
-        self._mx_itemspaces = {}
-        self._mx_roots = []     # Dynamic Space only
+        _self._mx_cells = {}     # Populated on calling _self._cells
+        _self._mx_is_cells_set = False
+        _self._mx_itemspaces = {}
+        _self._mx_roots = []     # Dynamic Space only
 
         # Cache variables
-        self._v_age = {}
-        self._v_age_at_entry = None
-        self._has_age_at_entry = False
-        self._v_check_pv_net_cf = None
-        self._has_check_pv_net_cf = False
-        self._v_claim_pp = {}
-        self._v_claims = {}
-        self._v_commissions = {}
-        self._v_disc_factors = None
-        self._has_disc_factors = False
-        self._v_disc_rate_mth = None
-        self._has_disc_rate_mth = False
-        self._v_duration = {}
-        self._v_expense_acq = None
-        self._has_expense_acq = False
-        self._v_expense_maint = None
-        self._has_expense_maint = False
-        self._v_expenses = {}
-        self._v_inflation_factor = {}
-        self._v_inflation_rate = None
-        self._has_inflation_rate = False
-        self._v_lapse_rate = {}
-        self._v_loading_prem = None
-        self._has_loading_prem = False
-        self._v_model_point = None
-        self._has_model_point = False
-        self._v_mort_rate = {}
-        self._v_mort_rate_mth = {}
-        self._v_net_cf = {}
-        self._v_net_premium_pp = None
-        self._has_net_premium_pp = False
-        self._v_policy_term = None
-        self._has_policy_term = False
-        self._v_pols_death = {}
-        self._v_pols_if = {}
-        self._v_pols_if_init = None
-        self._has_pols_if_init = False
-        self._v_pols_lapse = {}
-        self._v_pols_maturity = {}
-        self._v_premium_pp = None
-        self._has_premium_pp = False
-        self._v_premiums = {}
-        self._v_proj_len = None
-        self._has_proj_len = False
-        self._v_pv_claims = None
-        self._has_pv_claims = False
-        self._v_pv_commissions = None
-        self._has_pv_commissions = False
-        self._v_pv_expenses = None
-        self._has_pv_expenses = False
-        self._v_pv_net_cf = None
-        self._has_pv_net_cf = False
-        self._v_pv_pols_if = None
-        self._has_pv_pols_if = False
-        self._v_pv_premiums = None
-        self._has_pv_premiums = False
-        self._v_result_cf = None
-        self._has_result_cf = False
-        self._v_result_pv = None
-        self._has_result_pv = False
-        self._v_sex = None
-        self._has_sex = False
-        self._v_sum_assured = None
-        self._has_sum_assured = False
+        _self._v_age = {}
+        _self._v_age_at_entry = None
+        _self._has_age_at_entry = False
+        _self._v_check_pv_net_cf = None
+        _self._has_check_pv_net_cf = False
+        _self._v_claim_pp = {}
+        _self._v_claims = {}
+        _self._v_commissions = {}
+        _self._v_disc_factors = None
+        _self._has_disc_factors = False
+        _self._v_disc_rate_mth = None
+        _self._has_disc_rate_mth = False
+        _self._v_duration = {}
+        _self._v_expense_acq = None
+        _self._has_expense_acq = False
+        _self._v_expense_maint = None
+        _self._has_expense_maint = False
+        _self._v_expenses = {}
+        _self._v_inflation_factor = {}
+        _self._v_inflation_rate = None
+        _self._has_inflation_rate = False
+        _self._v_lapse_rate = {}
+        _self._v_loading_prem = None
+        _self._has_loading_prem = False
+        _self._v_model_point = None
+        _self._has_model_point = False
+        _self._v_mort_rate = {}
+        _self._v_mort_rate_mth = {}
+        _self._v_net_cf = {}
+        _self._v_net_premium_pp = None
+        _self._has_net_premium_pp = False
+        _self._v_policy_term = None
+        _self._has_policy_term = False
+        _self._v_pols_death = {}
+        _self._v_pols_if = {}
+        _self._v_pols_if_init = None
+        _self._has_pols_if_init = False
+        _self._v_pols_lapse = {}
+        _self._v_pols_maturity = {}
+        _self._v_premium_pp = None
+        _self._has_premium_pp = False
+        _self._v_premiums = {}
+        _self._v_proj_len = None
+        _self._has_proj_len = False
+        _self._v_pv_claims = None
+        _self._has_pv_claims = False
+        _self._v_pv_commissions = None
+        _self._has_pv_commissions = False
+        _self._v_pv_expenses = None
+        _self._has_pv_expenses = False
+        _self._v_pv_net_cf = None
+        _self._has_pv_net_cf = False
+        _self._v_pv_pols_if = None
+        _self._has_pv_pols_if = False
+        _self._v_pv_premiums = None
+        _self._has_pv_premiums = False
+        _self._v_result_cf = None
+        _self._has_result_cf = False
+        _self._v_result_pv = None
+        _self._has_result_pv = False
+        _self._v_sex = None
+        _self._has_sex = False
+        _self._v_sum_assured = None
+        _self._has_sum_assured = False
 
-    def _mx_assign_refs(self, io_data, pickle_data):
-
-        # Reference assignment
-        self.disc_rate_ann = io_data[2521927830576]
-        self.model_point_table = io_data[2521927006032]
-        self.mort_table = io_data[2521928518224]
-        self.pd = _mx_sys.import_module('pandas')
-        self.point_id = 1
-        self.np = _mx_sys.import_module('numpy')
-
-    def _mx_copy_refs(self, base, base_root):
+    def _mx_assign_refs(_self, io_data, pickle_data):
 
         # Reference assignment
-        self.disc_rate_ann = base.disc_rate_ann
-        self.model_point_table = base.model_point_table
-        self.mort_table = base.mort_table
-        self.pd = base.pd
-        self.point_id = base.point_id
-        self.np = base.np
+        _self.disc_rate_ann = io_data[140290221005792]
+        _self.model_point_table = io_data[140290137904528]
+        _self.mort_table = io_data[140290137911248]
+        _self.pd = _mx_sys.import_module('pandas')
+        _self.point_id = 1
+        _self.np = _mx_sys.import_module('numpy')
 
-    def _f_age(self, t):
+    def _mx_copy_refs(_self, base, base_root):
+
+        # Reference assignment
+        _self.disc_rate_ann = base.disc_rate_ann
+        _self.model_point_table = base.model_point_table
+        _self.mort_table = base.mort_table
+        _self.pd = base.pd
+        _self.point_id = base.point_id
+        _self.np = base.np
+
+    def _f_age(_self, t):
         """The attained age at time t.
 
         Defined as::
@@ -168,17 +194,17 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`duration`
 
         """
-        return self.age_at_entry() + self.duration(t)
+        return _self.age_at_entry() + _self.duration(t)
 
-    def _f_age_at_entry(self):
+    def _f_age_at_entry(_self):
         """The age at entry of the selected model point
 
         The element labeled ``age_at_entry`` of the Series returned by
         :func:`model_point`.
         """
-        return self.model_point()["age_at_entry"]
+        return _self.model_point()["age_at_entry"]
 
-    def _f_check_pv_net_cf(self):
+    def _f_check_pv_net_cf(_self):
         """Check present value summation
 
         Check if the present value of :func:`net_cf` matches the
@@ -193,18 +219,18 @@ class _c_Projection(_mx_sys.BaseSpace):
         """
 
         import math
-        res = sum(list(self.net_cf(t) for t in range(self.proj_len())) * self.disc_factors()[:self.proj_len()])
+        res = sum(list(_self.net_cf(t) for t in range(_self.proj_len())) * _self.disc_factors()[:_self.proj_len()])
 
-        return math.isclose(res, self.pv_net_cf())
+        return math.isclose(res, _self.pv_net_cf())
 
-    def _f_claim_pp(self, t):
+    def _f_claim_pp(_self, t):
         """Claim per policy
 
         The claim amount per plicy. Defaults to :func:`sum_assured`.
         """
-        return self.sum_assured()
+        return _self.sum_assured()
 
-    def _f_claims(self, t):
+    def _f_claims(_self, t):
         """Claims
 
         Claims during the period from ``t`` to ``t+1`` defined as::
@@ -217,9 +243,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`pols_death`
 
         """
-        return self.claim_pp(t) * self.pols_death(t)
+        return _self.claim_pp(t) * _self.pols_death(t)
 
-    def _f_commissions(self, t): 
+    def _f_commissions(_self, t): 
         """Commissions
 
         By default, 100% premiums for the first year, 0 otherwise.
@@ -230,9 +256,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`duration`
 
         """
-        return self.premiums(t) if self.duration(t) == 0 else 0
+        return _self.premiums(t) if _self.duration(t) == 0 else 0
 
-    def _f_disc_factors(self):
+    def _f_disc_factors(_self):
         """Discount factors.
 
         Vector of the discount factors as a Numpy array. Used for calculating
@@ -242,9 +268,9 @@ class _c_Projection(_mx_sys.BaseSpace):
 
             :func:`disc_rate_mth`
         """
-        return self.np.array(list((1 + self.disc_rate_mth()[t])**(-t) for t in range(self.proj_len())))
+        return _self.np.array(list((1 + _self.disc_rate_mth()[t])**(-t) for t in range(_self.proj_len())))
 
-    def _f_disc_rate_mth(self):
+    def _f_disc_rate_mth(_self):
         """Monthly discount rate
 
         Nummpy array of monthly discount rates from time 0 to :func:`proj_len` - 1
@@ -257,27 +283,27 @@ class _c_Projection(_mx_sys.BaseSpace):
             :func:`disc_rate_ann`
 
         """
-        return self.np.array(list((1 + self.disc_rate_ann[t//12])**(1/12) - 1 for t in range(self.proj_len())))
+        return _self.np.array(list((1 + _self.disc_rate_ann[t//12])**(1/12) - 1 for t in range(_self.proj_len())))
 
-    def _f_duration(self, t):
+    def _f_duration(_self, t):
         """Duration in force in years"""
         return t//12
 
-    def _f_expense_acq(self):
+    def _f_expense_acq(_self):
         """Acquisition expense per policy
 
         ``300`` by default.
         """
         return 300
 
-    def _f_expense_maint(self):
+    def _f_expense_maint(_self):
         """Annual maintenance expense per policy
 
         ``60`` by default.
         """
         return 60
 
-    def _f_expenses(self, t):
+    def _f_expenses(_self, t):
         """Acquisition and maintenance expenses
 
         Expense cashflow during the period from ``t`` to ``t+1``.
@@ -299,14 +325,14 @@ class _c_Projection(_mx_sys.BaseSpace):
            The maintenance expense is also recognized for ``t=0``.
 
         """
-        maint = self.pols_if(t) * self.expense_maint()/12 * self.inflation_factor(t)
+        maint = _self.pols_if(t) * _self.expense_maint()/12 * _self.inflation_factor(t)
 
         if t == 0:
-            return self.expense_acq() + maint
+            return _self.expense_acq() + maint
         else:
             return maint
 
-    def _f_inflation_factor(self, t):
+    def _f_inflation_factor(_self, t):
         """The inflation factor at time t
 
         .. seealso::
@@ -314,13 +340,13 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`inflation_rate`
 
         """
-        return (1 + self.inflation_rate())**(t/12)
+        return (1 + _self.inflation_rate())**(t/12)
 
-    def _f_inflation_rate(self):
+    def _f_inflation_rate(_self):
         """Inflation rate"""
         return 0.01
 
-    def _f_lapse_rate(self, t):
+    def _f_lapse_rate(_self, t):
         """Lapse rate
 
         By default, the lapse rate assumption is defined by duration as::
@@ -332,9 +358,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             :func:`duration`
 
         """
-        return max(0.1 - 0.02 * self.duration(t), 0.02)
+        return max(0.1 - 0.02 * _self.duration(t), 0.02)
 
-    def _f_loading_prem(self):
+    def _f_loading_prem(_self):
         """Loading per premium
 
         ``0.5`` by default.
@@ -346,7 +372,7 @@ class _c_Projection(_mx_sys.BaseSpace):
         """
         return 0.50
 
-    def _f_model_point(self):
+    def _f_model_point(_self):
         """The selected model point as a Series
 
         :func:`model_point` looks up :attr:`model_point_table`, and
@@ -379,9 +405,9 @@ class _c_Projection(_mx_sys.BaseSpace):
                 Name: 2, dtype: object
 
         """
-        return self.model_point_table.loc[self.point_id]
+        return _self.model_point_table.loc[_self.point_id]
 
-    def _f_mort_rate(self, t):
+    def _f_mort_rate(_self, t):
         """Mortality rate to be applied at time t
 
         .. seealso::
@@ -390,9 +416,9 @@ class _c_Projection(_mx_sys.BaseSpace):
            * :func:`mort_rate_mth`
 
         """
-        return self.mort_table[str(max(min(5, self.duration(t)),0))][self.age(t)]
+        return _self.mort_table[str(max(min(5, _self.duration(t)),0))][_self.age(t)]
 
-    def _f_mort_rate_mth(self, t):
+    def _f_mort_rate_mth(_self, t):
         """Monthly mortality rate to be applied at time t
 
         .. seealso::
@@ -401,9 +427,9 @@ class _c_Projection(_mx_sys.BaseSpace):
            * :func:`mort_rate`
 
         """
-        return 1-(1- self.mort_rate(t))**(1/12)
+        return 1-(1- _self.mort_rate(t))**(1/12)
 
-    def _f_net_cf(self, t):
+    def _f_net_cf(_self, t):
         """Net cashflow
 
         Net cashflow for the period from ``t`` to ``t+1`` defined as::
@@ -418,9 +444,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`commissions`
 
         """
-        return self.premiums(t) - self.claims(t) - self.expenses(t) - self.commissions(t)
+        return _self.premiums(t) - _self.claims(t) - _self.expenses(t) - _self.commissions(t)
 
-    def _f_net_premium_pp(self):
+    def _f_net_premium_pp(_self):
         """Net premium per policy
 
         The net premium per policy is defined so that
@@ -435,22 +461,22 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`pv_pols_if`
 
         """
-        return self.pv_claims() / self.pv_pols_if()
+        return _self.pv_claims() / _self.pv_pols_if()
 
-    def _f_policy_term(self):
+    def _f_policy_term(_self):
         """The policy term of the selected model point.
 
         The element labeled ``policy_term`` of the Series returned by
         :func:`model_point`.
         """
 
-        return self.model_point()["policy_term"]
+        return _self.model_point()["policy_term"]
 
-    def _f_pols_death(self, t):
+    def _f_pols_death(_self, t):
         """Number of death occurring at time t"""
-        return self.pols_if(t) * self.mort_rate_mth(t)
+        return _self.pols_if(t) * _self.mort_rate_mth(t)
 
-    def _f_pols_if(self, t):
+    def _f_pols_if(_self, t):
         """Number of policies in-force
 
         Number of in-force policies calculated recursively.
@@ -466,13 +492,13 @@ class _c_Projection(_mx_sys.BaseSpace):
 
         """
         if t==0:
-            return self.pols_if_init()
-        elif t > self.policy_term() * 12:
+            return _self.pols_if_init()
+        elif t > _self.policy_term() * 12:
             return 0
         else:
-            return self.pols_if(t-1) - self.pols_lapse(t-1) - self.pols_death(t-1) - self.pols_maturity(t)
+            return _self.pols_if(t-1) - _self.pols_lapse(t-1) - _self.pols_death(t-1) - _self.pols_maturity(t)
 
-    def _f_pols_if_init(self): 
+    def _f_pols_if_init(_self): 
         """Initial Number of Policies In-force
 
         Number of in-force policies at time 0 referenced from :func:`pols_if`.
@@ -480,7 +506,7 @@ class _c_Projection(_mx_sys.BaseSpace):
         """
         return 1
 
-    def _f_pols_lapse(self, t):
+    def _f_pols_lapse(_self, t):
         """Number of lapse occurring at time t
 
         .. seealso::
@@ -488,9 +514,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`lapse_rate`
 
         """
-        return (self.pols_if(t) - self.pols_death(t)) * (1-(1 - self.lapse_rate(t))**(1/12))
+        return (_self.pols_if(t) - _self.pols_death(t)) * (1-(1 - _self.lapse_rate(t))**(1/12))
 
-    def _f_pols_maturity(self, t):
+    def _f_pols_maturity(_self, t):
         """Number of maturing policies
 
         The policy maturity occurs at ``t == 12 * policy_term()``,
@@ -500,12 +526,12 @@ class _c_Projection(_mx_sys.BaseSpace):
 
         otherwise ``0``.
         """
-        if t == self.policy_term() * 12:
-            return self.pols_if(t-1) - self.pols_lapse(t-1) - self.pols_death(t-1)
+        if t == _self.policy_term() * 12:
+            return _self.pols_if(t-1) - _self.pols_lapse(t-1) - _self.pols_death(t-1)
         else:
             return 0
 
-    def _f_premium_pp(self):
+    def _f_premium_pp(_self):
         """Monthly premium per policy
 
         Monthly premium amount per policy defined as::
@@ -521,9 +547,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`net_premium_pp`
 
         """
-        return round((1 + self.loading_prem()) * self.net_premium_pp(), 2)
+        return round((1 + _self.loading_prem()) * _self.net_premium_pp(), 2)
 
-    def _f_premiums(self, t):
+    def _f_premiums(_self, t):
         """Premium income
 
         Premium income during the period from ``t`` to ``t+1`` defined as::
@@ -536,9 +562,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`pols_if`
 
         """
-        return self.premium_pp() * self.pols_if(t)
+        return _self.premium_pp() * _self.pols_if(t)
 
-    def _f_proj_len(self):
+    def _f_proj_len(_self):
         """Projection length in months
 
         Projection length in months defined as::
@@ -550,9 +576,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             :func:`policy_term`
 
         """
-        return 12 * self.policy_term() + 1
+        return 12 * _self.policy_term() + 1
 
-    def _f_pv_claims(self):
+    def _f_pv_claims(_self):
         """Present value of claims
 
         .. seealso::
@@ -560,9 +586,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`claims`
 
         """
-        return sum(list(self.claims(t) for t in range(self.proj_len())) * self.disc_factors()[:self.proj_len()])
+        return sum(list(_self.claims(t) for t in range(_self.proj_len())) * _self.disc_factors()[:_self.proj_len()])
 
-    def _f_pv_commissions(self):
+    def _f_pv_commissions(_self):
         """Present value of commissions
 
         .. seealso::
@@ -570,9 +596,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`expenses`
 
         """
-        return sum(list(self.commissions(t) for t in range(self.proj_len())) * self.disc_factors()[:self.proj_len()])
+        return sum(list(_self.commissions(t) for t in range(_self.proj_len())) * _self.disc_factors()[:_self.proj_len()])
 
-    def _f_pv_expenses(self):
+    def _f_pv_expenses(_self):
         """Present value of expenses
 
         .. seealso::
@@ -580,9 +606,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`expenses`
 
         """
-        return sum(list(self.expenses(t) for t in range(self.proj_len())) * self.disc_factors()[:self.proj_len()])
+        return sum(list(_self.expenses(t) for t in range(_self.proj_len())) * _self.disc_factors()[:_self.proj_len()])
 
-    def _f_pv_net_cf(self):
+    def _f_pv_net_cf(_self):
         """Present value of net cashflows.
 
         Defined as::
@@ -598,18 +624,18 @@ class _c_Projection(_mx_sys.BaseSpace):
 
         """
 
-        return self.pv_premiums() - self.pv_claims() - self.pv_expenses() - self.pv_commissions()
+        return _self.pv_premiums() - _self.pv_claims() - _self.pv_expenses() - _self.pv_commissions()
 
-    def _f_pv_pols_if(self):
+    def _f_pv_pols_if(_self):
         """Present value of policies in-force
 
         The discounted sum of the number of in-force policies at each month.
         It is used as the annuity factor for calculating :func:`net_premium_pp`.
 
         """
-        return sum(list(self.pols_if(t) for t in range(self.proj_len())) * self.disc_factors()[:self.proj_len()])
+        return sum(list(_self.pols_if(t) for t in range(_self.proj_len())) * _self.disc_factors()[:_self.proj_len()])
 
-    def _f_pv_premiums(self):
+    def _f_pv_premiums(_self):
         """Present value of premiums
 
         .. seealso::
@@ -617,9 +643,9 @@ class _c_Projection(_mx_sys.BaseSpace):
             * :func:`premiums`
 
         """
-        return sum(list(self.premiums(t) for t in range(self.proj_len())) * self.disc_factors()[:self.proj_len()])
+        return sum(list(_self.premiums(t) for t in range(_self.proj_len())) * _self.disc_factors()[:_self.proj_len()])
 
-    def _f_result_cf(self):
+    def _f_result_cf(_self):
         """Result table of cashflows
 
         .. seealso::
@@ -632,18 +658,18 @@ class _c_Projection(_mx_sys.BaseSpace):
 
         """
 
-        t_len = range(self.proj_len())
+        t_len = range(_self.proj_len())
 
         data = {
-            "Premiums": [self.premiums(t) for t in t_len],
-            "Claims": [self.claims(t) for t in t_len],
-            "Expenses": [self.expenses(t) for t in t_len],
-            "Commissions": [self.commissions(t) for t in t_len],
-            "Net Cashflow": [self.net_cf(t) for t in t_len]
+            "Premiums": [_self.premiums(t) for t in t_len],
+            "Claims": [_self.claims(t) for t in t_len],
+            "Expenses": [_self.expenses(t) for t in t_len],
+            "Commissions": [_self.commissions(t) for t in t_len],
+            "Net Cashflow": [_self.net_cf(t) for t in t_len]
         }
-        return self.pd.DataFrame.from_dict(data)
+        return _self.pd.DataFrame.from_dict(data)
 
-    def _f_result_pv(self):
+    def _f_result_pv(_self):
         """Result table of present value of cashflows
 
         .. seealso::
@@ -657,15 +683,15 @@ class _c_Projection(_mx_sys.BaseSpace):
         """
 
         cols = ["Premiums", "Claims", "Expenses", "Commissions", "Net Cashflow"]
-        pvs = [self.pv_premiums(), self.pv_claims(), self.pv_expenses(), self.pv_commissions(), self.pv_net_cf()]
-        per_prem = [x / self.pv_premiums() for x in pvs]
+        pvs = [_self.pv_premiums(), _self.pv_claims(), _self.pv_expenses(), _self.pv_commissions(), _self.pv_net_cf()]
+        per_prem = [x / _self.pv_premiums() for x in pvs]
 
-        return self.pd.DataFrame.from_dict(
+        return _self.pd.DataFrame.from_dict(
                 data={"PV": pvs, "% Premium": per_prem},
                 columns=cols,
                 orient='index')
 
-    def _f_sex(self): 
+    def _f_sex(_self): 
         """The sex of the selected model point
 
         .. note::
@@ -674,374 +700,374 @@ class _c_Projection(_mx_sys.BaseSpace):
         The element labeled ``sex`` of the Series returned by
         :func:`model_point`.
         """
-        return self.model_point()["sex"]
+        return _self.model_point()["sex"]
 
-    def _f_sum_assured(self):
+    def _f_sum_assured(_self):
         """The sum assured of the selected model point
 
         The element labeled ``sum_assured`` of the Series returned by
         :func:`model_point`.
         """
-        return self.model_point()["sum_assured"]
+        return _self.model_point()["sum_assured"]
 
 
-    def age(self, t):
-        if t in self._v_age:
-            return self._v_age[t]
+    def age(_self, t):
+        if t in _self._v_age:
+            return _self._v_age[t]
         else:
-            val = self._f_age(t)
-            self._v_age[t] = val
+            val = _self._f_age(t)
+            _self._v_age[t] = val
             return val
 
-    def age_at_entry(self):
-        if self._has_age_at_entry:
-            return self._v_age_at_entry
+    def age_at_entry(_self):
+        if _self._has_age_at_entry:
+            return _self._v_age_at_entry
         else:
-            val = self._v_age_at_entry = self._f_age_at_entry()
-            self._has_age_at_entry = True
+            val = _self._v_age_at_entry = _self._f_age_at_entry()
+            _self._has_age_at_entry = True
             return val
 
-    def check_pv_net_cf(self):
-        if self._has_check_pv_net_cf:
-            return self._v_check_pv_net_cf
+    def check_pv_net_cf(_self):
+        if _self._has_check_pv_net_cf:
+            return _self._v_check_pv_net_cf
         else:
-            val = self._v_check_pv_net_cf = self._f_check_pv_net_cf()
-            self._has_check_pv_net_cf = True
+            val = _self._v_check_pv_net_cf = _self._f_check_pv_net_cf()
+            _self._has_check_pv_net_cf = True
             return val
 
-    def claim_pp(self, t):
-        if t in self._v_claim_pp:
-            return self._v_claim_pp[t]
+    def claim_pp(_self, t):
+        if t in _self._v_claim_pp:
+            return _self._v_claim_pp[t]
         else:
-            val = self._f_claim_pp(t)
-            self._v_claim_pp[t] = val
+            val = _self._f_claim_pp(t)
+            _self._v_claim_pp[t] = val
             return val
 
-    def claims(self, t):
-        if t in self._v_claims:
-            return self._v_claims[t]
+    def claims(_self, t):
+        if t in _self._v_claims:
+            return _self._v_claims[t]
         else:
-            val = self._f_claims(t)
-            self._v_claims[t] = val
+            val = _self._f_claims(t)
+            _self._v_claims[t] = val
             return val
 
-    def commissions(self, t):
-        if t in self._v_commissions:
-            return self._v_commissions[t]
+    def commissions(_self, t):
+        if t in _self._v_commissions:
+            return _self._v_commissions[t]
         else:
-            val = self._f_commissions(t)
-            self._v_commissions[t] = val
+            val = _self._f_commissions(t)
+            _self._v_commissions[t] = val
             return val
 
-    def disc_factors(self):
-        if self._has_disc_factors:
-            return self._v_disc_factors
+    def disc_factors(_self):
+        if _self._has_disc_factors:
+            return _self._v_disc_factors
         else:
-            val = self._v_disc_factors = self._f_disc_factors()
-            self._has_disc_factors = True
+            val = _self._v_disc_factors = _self._f_disc_factors()
+            _self._has_disc_factors = True
             return val
 
-    def disc_rate_mth(self):
-        if self._has_disc_rate_mth:
-            return self._v_disc_rate_mth
+    def disc_rate_mth(_self):
+        if _self._has_disc_rate_mth:
+            return _self._v_disc_rate_mth
         else:
-            val = self._v_disc_rate_mth = self._f_disc_rate_mth()
-            self._has_disc_rate_mth = True
+            val = _self._v_disc_rate_mth = _self._f_disc_rate_mth()
+            _self._has_disc_rate_mth = True
             return val
 
-    def duration(self, t):
-        if t in self._v_duration:
-            return self._v_duration[t]
+    def duration(_self, t):
+        if t in _self._v_duration:
+            return _self._v_duration[t]
         else:
-            val = self._f_duration(t)
-            self._v_duration[t] = val
+            val = _self._f_duration(t)
+            _self._v_duration[t] = val
             return val
 
-    def expense_acq(self):
-        if self._has_expense_acq:
-            return self._v_expense_acq
+    def expense_acq(_self):
+        if _self._has_expense_acq:
+            return _self._v_expense_acq
         else:
-            val = self._v_expense_acq = self._f_expense_acq()
-            self._has_expense_acq = True
+            val = _self._v_expense_acq = _self._f_expense_acq()
+            _self._has_expense_acq = True
             return val
 
-    def expense_maint(self):
-        if self._has_expense_maint:
-            return self._v_expense_maint
+    def expense_maint(_self):
+        if _self._has_expense_maint:
+            return _self._v_expense_maint
         else:
-            val = self._v_expense_maint = self._f_expense_maint()
-            self._has_expense_maint = True
+            val = _self._v_expense_maint = _self._f_expense_maint()
+            _self._has_expense_maint = True
             return val
 
-    def expenses(self, t):
-        if t in self._v_expenses:
-            return self._v_expenses[t]
+    def expenses(_self, t):
+        if t in _self._v_expenses:
+            return _self._v_expenses[t]
         else:
-            val = self._f_expenses(t)
-            self._v_expenses[t] = val
+            val = _self._f_expenses(t)
+            _self._v_expenses[t] = val
             return val
 
-    def inflation_factor(self, t):
-        if t in self._v_inflation_factor:
-            return self._v_inflation_factor[t]
+    def inflation_factor(_self, t):
+        if t in _self._v_inflation_factor:
+            return _self._v_inflation_factor[t]
         else:
-            val = self._f_inflation_factor(t)
-            self._v_inflation_factor[t] = val
+            val = _self._f_inflation_factor(t)
+            _self._v_inflation_factor[t] = val
             return val
 
-    def inflation_rate(self):
-        if self._has_inflation_rate:
-            return self._v_inflation_rate
+    def inflation_rate(_self):
+        if _self._has_inflation_rate:
+            return _self._v_inflation_rate
         else:
-            val = self._v_inflation_rate = self._f_inflation_rate()
-            self._has_inflation_rate = True
+            val = _self._v_inflation_rate = _self._f_inflation_rate()
+            _self._has_inflation_rate = True
             return val
 
-    def lapse_rate(self, t):
-        if t in self._v_lapse_rate:
-            return self._v_lapse_rate[t]
+    def lapse_rate(_self, t):
+        if t in _self._v_lapse_rate:
+            return _self._v_lapse_rate[t]
         else:
-            val = self._f_lapse_rate(t)
-            self._v_lapse_rate[t] = val
+            val = _self._f_lapse_rate(t)
+            _self._v_lapse_rate[t] = val
             return val
 
-    def loading_prem(self):
-        if self._has_loading_prem:
-            return self._v_loading_prem
+    def loading_prem(_self):
+        if _self._has_loading_prem:
+            return _self._v_loading_prem
         else:
-            val = self._v_loading_prem = self._f_loading_prem()
-            self._has_loading_prem = True
+            val = _self._v_loading_prem = _self._f_loading_prem()
+            _self._has_loading_prem = True
             return val
 
-    def model_point(self):
-        if self._has_model_point:
-            return self._v_model_point
+    def model_point(_self):
+        if _self._has_model_point:
+            return _self._v_model_point
         else:
-            val = self._v_model_point = self._f_model_point()
-            self._has_model_point = True
+            val = _self._v_model_point = _self._f_model_point()
+            _self._has_model_point = True
             return val
 
-    def mort_rate(self, t):
-        if t in self._v_mort_rate:
-            return self._v_mort_rate[t]
+    def mort_rate(_self, t):
+        if t in _self._v_mort_rate:
+            return _self._v_mort_rate[t]
         else:
-            val = self._f_mort_rate(t)
-            self._v_mort_rate[t] = val
+            val = _self._f_mort_rate(t)
+            _self._v_mort_rate[t] = val
             return val
 
-    def mort_rate_mth(self, t):
-        if t in self._v_mort_rate_mth:
-            return self._v_mort_rate_mth[t]
+    def mort_rate_mth(_self, t):
+        if t in _self._v_mort_rate_mth:
+            return _self._v_mort_rate_mth[t]
         else:
-            val = self._f_mort_rate_mth(t)
-            self._v_mort_rate_mth[t] = val
+            val = _self._f_mort_rate_mth(t)
+            _self._v_mort_rate_mth[t] = val
             return val
 
-    def net_cf(self, t):
-        if t in self._v_net_cf:
-            return self._v_net_cf[t]
+    def net_cf(_self, t):
+        if t in _self._v_net_cf:
+            return _self._v_net_cf[t]
         else:
-            val = self._f_net_cf(t)
-            self._v_net_cf[t] = val
+            val = _self._f_net_cf(t)
+            _self._v_net_cf[t] = val
             return val
 
-    def net_premium_pp(self):
-        if self._has_net_premium_pp:
-            return self._v_net_premium_pp
+    def net_premium_pp(_self):
+        if _self._has_net_premium_pp:
+            return _self._v_net_premium_pp
         else:
-            val = self._v_net_premium_pp = self._f_net_premium_pp()
-            self._has_net_premium_pp = True
+            val = _self._v_net_premium_pp = _self._f_net_premium_pp()
+            _self._has_net_premium_pp = True
             return val
 
-    def policy_term(self):
-        if self._has_policy_term:
-            return self._v_policy_term
+    def policy_term(_self):
+        if _self._has_policy_term:
+            return _self._v_policy_term
         else:
-            val = self._v_policy_term = self._f_policy_term()
-            self._has_policy_term = True
+            val = _self._v_policy_term = _self._f_policy_term()
+            _self._has_policy_term = True
             return val
 
-    def pols_death(self, t):
-        if t in self._v_pols_death:
-            return self._v_pols_death[t]
+    def pols_death(_self, t):
+        if t in _self._v_pols_death:
+            return _self._v_pols_death[t]
         else:
-            val = self._f_pols_death(t)
-            self._v_pols_death[t] = val
+            val = _self._f_pols_death(t)
+            _self._v_pols_death[t] = val
             return val
 
-    def pols_if(self, t):
-        if t in self._v_pols_if:
-            return self._v_pols_if[t]
+    def pols_if(_self, t):
+        if t in _self._v_pols_if:
+            return _self._v_pols_if[t]
         else:
-            val = self._f_pols_if(t)
-            self._v_pols_if[t] = val
+            val = _self._f_pols_if(t)
+            _self._v_pols_if[t] = val
             return val
 
-    def pols_if_init(self):
-        if self._has_pols_if_init:
-            return self._v_pols_if_init
+    def pols_if_init(_self):
+        if _self._has_pols_if_init:
+            return _self._v_pols_if_init
         else:
-            val = self._v_pols_if_init = self._f_pols_if_init()
-            self._has_pols_if_init = True
+            val = _self._v_pols_if_init = _self._f_pols_if_init()
+            _self._has_pols_if_init = True
             return val
 
-    def pols_lapse(self, t):
-        if t in self._v_pols_lapse:
-            return self._v_pols_lapse[t]
+    def pols_lapse(_self, t):
+        if t in _self._v_pols_lapse:
+            return _self._v_pols_lapse[t]
         else:
-            val = self._f_pols_lapse(t)
-            self._v_pols_lapse[t] = val
+            val = _self._f_pols_lapse(t)
+            _self._v_pols_lapse[t] = val
             return val
 
-    def pols_maturity(self, t):
-        if t in self._v_pols_maturity:
-            return self._v_pols_maturity[t]
+    def pols_maturity(_self, t):
+        if t in _self._v_pols_maturity:
+            return _self._v_pols_maturity[t]
         else:
-            val = self._f_pols_maturity(t)
-            self._v_pols_maturity[t] = val
+            val = _self._f_pols_maturity(t)
+            _self._v_pols_maturity[t] = val
             return val
 
-    def premium_pp(self):
-        if self._has_premium_pp:
-            return self._v_premium_pp
+    def premium_pp(_self):
+        if _self._has_premium_pp:
+            return _self._v_premium_pp
         else:
-            val = self._v_premium_pp = self._f_premium_pp()
-            self._has_premium_pp = True
+            val = _self._v_premium_pp = _self._f_premium_pp()
+            _self._has_premium_pp = True
             return val
 
-    def premiums(self, t):
-        if t in self._v_premiums:
-            return self._v_premiums[t]
+    def premiums(_self, t):
+        if t in _self._v_premiums:
+            return _self._v_premiums[t]
         else:
-            val = self._f_premiums(t)
-            self._v_premiums[t] = val
+            val = _self._f_premiums(t)
+            _self._v_premiums[t] = val
             return val
 
-    def proj_len(self):
-        if self._has_proj_len:
-            return self._v_proj_len
+    def proj_len(_self):
+        if _self._has_proj_len:
+            return _self._v_proj_len
         else:
-            val = self._v_proj_len = self._f_proj_len()
-            self._has_proj_len = True
+            val = _self._v_proj_len = _self._f_proj_len()
+            _self._has_proj_len = True
             return val
 
-    def pv_claims(self):
-        if self._has_pv_claims:
-            return self._v_pv_claims
+    def pv_claims(_self):
+        if _self._has_pv_claims:
+            return _self._v_pv_claims
         else:
-            val = self._v_pv_claims = self._f_pv_claims()
-            self._has_pv_claims = True
+            val = _self._v_pv_claims = _self._f_pv_claims()
+            _self._has_pv_claims = True
             return val
 
-    def pv_commissions(self):
-        if self._has_pv_commissions:
-            return self._v_pv_commissions
+    def pv_commissions(_self):
+        if _self._has_pv_commissions:
+            return _self._v_pv_commissions
         else:
-            val = self._v_pv_commissions = self._f_pv_commissions()
-            self._has_pv_commissions = True
+            val = _self._v_pv_commissions = _self._f_pv_commissions()
+            _self._has_pv_commissions = True
             return val
 
-    def pv_expenses(self):
-        if self._has_pv_expenses:
-            return self._v_pv_expenses
+    def pv_expenses(_self):
+        if _self._has_pv_expenses:
+            return _self._v_pv_expenses
         else:
-            val = self._v_pv_expenses = self._f_pv_expenses()
-            self._has_pv_expenses = True
+            val = _self._v_pv_expenses = _self._f_pv_expenses()
+            _self._has_pv_expenses = True
             return val
 
-    def pv_net_cf(self):
-        if self._has_pv_net_cf:
-            return self._v_pv_net_cf
+    def pv_net_cf(_self):
+        if _self._has_pv_net_cf:
+            return _self._v_pv_net_cf
         else:
-            val = self._v_pv_net_cf = self._f_pv_net_cf()
-            self._has_pv_net_cf = True
+            val = _self._v_pv_net_cf = _self._f_pv_net_cf()
+            _self._has_pv_net_cf = True
             return val
 
-    def pv_pols_if(self):
-        if self._has_pv_pols_if:
-            return self._v_pv_pols_if
+    def pv_pols_if(_self):
+        if _self._has_pv_pols_if:
+            return _self._v_pv_pols_if
         else:
-            val = self._v_pv_pols_if = self._f_pv_pols_if()
-            self._has_pv_pols_if = True
+            val = _self._v_pv_pols_if = _self._f_pv_pols_if()
+            _self._has_pv_pols_if = True
             return val
 
-    def pv_premiums(self):
-        if self._has_pv_premiums:
-            return self._v_pv_premiums
+    def pv_premiums(_self):
+        if _self._has_pv_premiums:
+            return _self._v_pv_premiums
         else:
-            val = self._v_pv_premiums = self._f_pv_premiums()
-            self._has_pv_premiums = True
+            val = _self._v_pv_premiums = _self._f_pv_premiums()
+            _self._has_pv_premiums = True
             return val
 
-    def result_cf(self):
-        if self._has_result_cf:
-            return self._v_result_cf
+    def result_cf(_self):
+        if _self._has_result_cf:
+            return _self._v_result_cf
         else:
-            val = self._v_result_cf = self._f_result_cf()
-            self._has_result_cf = True
+            val = _self._v_result_cf = _self._f_result_cf()
+            _self._has_result_cf = True
             return val
 
-    def result_pv(self):
-        if self._has_result_pv:
-            return self._v_result_pv
+    def result_pv(_self):
+        if _self._has_result_pv:
+            return _self._v_result_pv
         else:
-            val = self._v_result_pv = self._f_result_pv()
-            self._has_result_pv = True
+            val = _self._v_result_pv = _self._f_result_pv()
+            _self._has_result_pv = True
             return val
 
-    def sex(self):
-        if self._has_sex:
-            return self._v_sex
+    def sex(_self):
+        if _self._has_sex:
+            return _self._v_sex
         else:
-            val = self._v_sex = self._f_sex()
-            self._has_sex = True
+            val = _self._v_sex = _self._f_sex()
+            _self._has_sex = True
             return val
 
-    def sum_assured(self):
-        if self._has_sum_assured:
-            return self._v_sum_assured
+    def sum_assured(_self):
+        if _self._has_sum_assured:
+            return _self._v_sum_assured
         else:
-            val = self._v_sum_assured = self._f_sum_assured()
-            self._has_sum_assured = True
+            val = _self._v_sum_assured = _self._f_sum_assured()
+            _self._has_sum_assured = True
             return val
 
 
 
-    def _mx_copy_params(self, other):
+    def _mx_copy_params(_self, other):
         # Parameter assignment
-        other.point_id = self.point_id
+        other.point_id = _self.point_id
 
     @staticmethod
     def _mx_assign_params(_mx_space, point_id):
         # Parameter assignment
         _mx_space.point_id = point_id
 
-    def __call__(self, point_id):
+    def __call__(_self, point_id):
         _mx_key = point_id
-        if _mx_key in self._mx_itemspaces:
-            return self._mx_itemspaces[_mx_key]
+        if _mx_key in _self._mx_itemspaces:
+            return _self._mx_itemspaces[_mx_key]
         else:
-            _mx_base = self
-            _mx_root = _mx_base.__class__(self)
+            _mx_base = _self
+            _mx_root = _mx_base.__class__(_self)
             for _mx_s, _mx_b in zip(_mx_root._mx_walk(), _mx_base._mx_walk()):
                 _mx_s._mx_copy_refs(_mx_b, _mx_base)
-                for _mx_r in self._mx_roots:
+                for _mx_r in _self._mx_roots:
                     _mx_r._mx_copy_params(_mx_s)
 
-                self._mx_assign_params(_mx_s, point_id)
-                _mx_s._mx_roots.extend(self._mx_roots)
+                _self._mx_assign_params(_mx_s, point_id)
+                _mx_s._mx_roots.extend(_self._mx_roots)
                 _mx_s._mx_roots.append(_mx_root)
 
-            self._mx_itemspaces[_mx_key] = _mx_root
+            _self._mx_itemspaces[_mx_key] = _mx_root
             return _mx_root
 
 
 
-    def __getitem__(self, item):
-        return self.__call__(item)
+    def __getitem__(_self, item):
+        return _self.__call__(item)
 
 
-    def __delitem__(self, item):
-        del self._mx_itemspaces[item]
+    def __delitem__(_self, item):
+        del _self._mx_itemspaces[item]
 
 

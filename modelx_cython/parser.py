@@ -95,7 +95,7 @@ class LexicalCellsInfo(LexicalBaseMemberInfo):
     ----------
     params : Sequence[str]
         Parameter names as collected from the formula signature
-        (positional parameters, excluding ``self``).
+        (positional parameters, excluding ``_self``).
     params_with_defaults : Sequence[str]
         Names of the parameters in ``params`` that have default
         values in the formula signature.
@@ -231,7 +231,7 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
         Names of all classes prefixed ``_c_`` found in the module.
     spaces : dict
         Maps each space class name to the list of child space names
-        assigned to ``self`` in its ``__init__``.
+        assigned to ``_self`` in its ``__init__``.
     cimports : list
         Always left empty by this visitor.
     formula_defs : dict
@@ -252,7 +252,7 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
         parameter to what the body binds to it, as collected by
         :func:`collect_param_rebinds`.
     locked_classes : set of str
-        Names of the classes whose ``__init__`` assigns ``self._mx_lock``:
+        Names of the classes whose ``__init__`` assigns ``_self._mx_lock``:
         the spaces that modelx exported with ``locked_spaces``, whose
         cells run their formulas under the model lock.  The generated
         model class assigns the lock too, so it is listed when its module
@@ -281,7 +281,7 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
         self.closure_funcs = {}  # {class_name: set of method names containing closures}
         self.generator_funcs = {}  # {class_name: set of method names containing yield}
         self.param_rebinds = {}  # {class_name: {method name: {param: [binding]}}}
-        self.locked_classes = set()  # classes whose __init__ assigns self._mx_lock
+        self.locked_classes = set()  # classes whose __init__ assigns _self._mx_lock
         self.wrapper = cst.metadata.MetadataWrapper(cst.parse_module(source))
         self.wrapper.visit(self)
         self.kwarg_called_names = self._collect_kwarg_called_names()
@@ -329,10 +329,10 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
     @m.call_if_inside(m.FunctionDef(name=cst.Name("__init__")))
     @m.leave(m.SimpleStatementLine())
     def collect_space_info(self, original_node):
-        """Record child spaces from ``self.<name>`` assignments in a
+        """Record child spaces from ``_self.<name>`` assignments in a
         space class's ``__init__``, for names without a leading
         underscore, into ``self.spaces``; and the class into
-        ``self.locked_classes`` when it assigns ``self._mx_lock``."""
+        ``self.locked_classes`` when it assigns ``_self._mx_lock``."""
         if self.is_space_scope(original_node, level=2):
             # SimpleStatement in IndentedBlock in FunctionDef in IndentedBlock in ClassDef
             node = original_node
@@ -639,7 +639,7 @@ def collect_param_rebinds(funcdef: cst.FunctionDef, params):
     funcdef : libcst.FunctionDef
         A formula method.
     params : iterable of str
-        Its parameters, without ``self``.
+        Its parameters, without ``_self``.
 
     Returns
     -------

@@ -210,26 +210,26 @@ def test_locked_spaces(sample_dir):
     # lock on the miss path, and the value stored before the flag
     for src, name in [(data, "scale"), (data, "table_arr"),
                       (table, "key_weight"), (child, "child_val")]:
-        body = src.split(f"def {name}(self)")[1].split("\n    def ")[0]
-        assert f"_mx_sys._mx_load_flag(_mx_cy.address(self._has_{name}))" in body
-        assert "with self._mx_lock:" in body
-        assert body.index(f"self._v_{name} = val") < body.index(
-            f"_mx_sys._mx_store_flag(_mx_cy.address(self._has_{name}), True)")
+        body = src.split(f"def {name}(_self)")[1].split("\n    def ")[0]
+        assert f"_mx_sys._mx_load_flag(_mx_cy.address(_self._has_{name}))" in body
+        assert "with _self._mx_lock:" in body
+        assert body.index(f"_self._v_{name} = val") < body.index(
+            f"_mx_sys._mx_store_flag(_mx_cy.address(_self._has_{name}), True)")
     for src, name in [(data, "rate"), (table, "rec")]:
-        body = src.split(f"def {name}(self")[1].split("\n    def ")[0]
-        assert f"_mx_load_flag(_mx_cy.address(self._has_{name}[" in body
-        assert "with self._mx_lock:" in body
+        body = src.split(f"def {name}(_self")[1].split("\n    def ")[0]
+        assert f"_mx_load_flag(_mx_cy.address(_self._has_{name}[" in body
+        assert "with _self._mx_lock:" in body
     # a dict-cached cells keeps the exported body and its dict in __init__
-    assert "self._v_lookup = {}" in data.split("def _mx_assign_refs")[0]
-    assert "if self._v_lookup is None" not in data
-    assert "if name in self._v_lookup:" in data
-    assert "self._mx_lock = self._model._mx_lock" in data
+    assert "_self._v_lookup = {}" in data.split("def _mx_assign_refs")[0]
+    assert "if _self._v_lookup is None" not in data
+    assert "if name in _self._v_lookup:" in data
+    assert "_self._mx_lock = _self._model._mx_lock" in data
     # __call__ keeps the exported body
-    assert "_mx_root = self._mx_itemspaces.get(_mx_key)" in table
+    assert "_mx_root = _self._mx_itemspaces.get(_mx_key)" in table
 
     # the per-thread Space is untouched
     assert "_mx_lock" not in proj
-    assert "if self._v_pv is None:" not in proj      # arrayable, no dict
+    assert "if _self._v_pv is None:" not in proj      # arrayable, no dict
     # the unlocked export carries no lock at all
     for path in unlocked.rglob("*.py*"):
         if path.name != "_mx_sys.pxd":
@@ -397,13 +397,13 @@ def test_fractional_power(sample_dir, model):
     pxd = (work_dir / (model + "_nomx_cy") / "_mx_classes.pxd").read_text()
     assert "cdef double[11] _v_mth_rate\n" in pxd
     assert "cdef double[11] _v_mth_q\n" in pxd
-    assert "cdef double _f_int_pow(_c_Space1 self, long long t)\n" in pxd
+    assert "cdef double _f_int_pow(_c_Space1 _self, long long t)\n" in pxd
 
     # only the two floating-exponent powers are rewritten
     src = (work_dir / (model + "_nomx_cy") / "_mx_classes.py").read_text(
         encoding="utf-8")
-    assert "_mx_sys._mx_pow((1 + self.ann_rate(t)), (1 / 12))" in src
-    assert "_mx_sys._mx_pow((1 - self.ann_q(t)), (1 / 12))" in src
+    assert "_mx_sys._mx_pow((1 + _self.ann_rate(t)), (1 / 12))" in src
+    assert "_mx_sys._mx_pow((1 - _self.ann_q(t)), (1 / 12))" in src
     assert "return 2 ** -t" in src
     # uncached_rate has no _f_ method, so its public method carries the
     # formula and goes through the transformer's other rewrite site
@@ -441,13 +441,13 @@ def test_array_usage(sample_dir, model):
     assert "cdef const double[:] _v_arr_elem\n" in pxd
     assert "cdef const double[:, :] _v_arr2d\n" in pxd
     assert "cdef const double[:] _v_arr_cross_elem\n" in pxd
-    assert "cpdef const double[:] arr_elem(_c_Data self)\n" in pxd
+    assert "cpdef const double[:] arr_elem(_c_Data _self)\n" in pxd
 
     # whole-array consumers fall back to object
     assert "cdef object _v_arr_whole\n" in pxd
     assert "cdef object _v_arr_sliced\n" in pxd
     assert "cdef object _v_arr_cross_whole\n" in pxd
-    assert "cpdef object arr_whole(_c_Data self)\n" in pxd
+    assert "cpdef object arr_whole(_c_Data _self)\n" in pxd
 
     # no model-internal uses: the memoryview is kept (policy)
     assert "cdef const double[:] _v_arr_external\n" in pxd
@@ -575,36 +575,36 @@ def test_uncached_cells(sample_dir, model):
 
     pxd = (work_dir / (model + "_nomx_cy") / "_mx_classes.pxd").read_text()
     for decl in [
-        "cpdef double scale(_c_Space1 self, double x)",
-        "cpdef long long step(_c_Space1 self, long long t)",
-        "cpdef bint positive(_c_Space1 self, long long x)",
-        "cpdef str label(_c_Space1 self, long long i)",
-        "cpdef double total(_c_Space1 self, long long t)",
-        "cpdef double no_arg(_c_Space1 self)",
-        "cpdef long long with_default(_c_Space1 self, long long t, long long k=*)",
+        "cpdef double scale(_c_Space1 _self, double x)",
+        "cpdef long long step(_c_Space1 _self, long long t)",
+        "cpdef bint positive(_c_Space1 _self, long long x)",
+        "cpdef str label(_c_Space1 _self, long long i)",
+        "cpdef double total(_c_Space1 _self, long long t)",
+        "cpdef double no_arg(_c_Space1 _self)",
+        "cpdef long long with_default(_c_Space1 _self, long long t, long long k=*)",
         # untraced, and an int/float argument mix
-        "cpdef object never_called(_c_Space1 self, object x)",
-        "cpdef double mixed(_c_Space1 self, object x)",
+        "cpdef object never_called(_c_Space1 _self, object x)",
+        "cpdef double mixed(_c_Space1 _self, object x)",
         # a real array used only through element access
-        "cpdef const double[:] arr(_c_Space1 self, long long n)",
+        "cpdef const double[:] arr(_c_Space1 _self, long long n)",
         # a real array used only outside the model: the array itself
-        "cpdef object arr_ext(_c_Space1 self, long long n)",
+        "cpdef object arr_ext(_c_Space1 _self, long long n)",
         # a default that does not fit the traced type: object
-        "cpdef double dflt_none(_c_Space1 self, double x, object y=*)",
-        "cpdef long long dflt_float(_c_Space1 self, long long x, object k=*)",
-        "cdef long long _f_c_dflt(_c_Space1 self, long long t, object k=*)",
-        "cpdef long long c_dflt(_c_Space1 self, long long t, object k=*)",
+        "cpdef double dflt_none(_c_Space1 _self, double x, object y=*)",
+        "cpdef long long dflt_float(_c_Space1 _self, long long x, object k=*)",
+        "cdef long long _f_c_dflt(_c_Space1 _self, long long t, object k=*)",
+        "cpdef long long c_dflt(_c_Space1 _self, long long t, object k=*)",
         "cdef dict _v_c_dflt",
         # a parameter bound to a value not provably of its type: object
-        "cpdef double rebind_div(_c_Space1 self, object rate)",
-        "cpdef long long rebind_max(_c_Space1 self, object t)",
+        "cpdef double rebind_div(_c_Space1 _self, object rate)",
+        "cpdef long long rebind_max(_c_Space1 _self, object t)",
         # ... in the formula only, for a cached cells, whose cache keeps
         # its C array
-        "cdef double _f_c_rebind(_c_Space1 self, object t)",
-        "cpdef double c_rebind(_c_Space1 self, long long t)",
+        "cdef double _f_c_rebind(_c_Space1 _self, object t)",
+        "cpdef double c_rebind(_c_Space1 _self, long long t)",
         # bound to values of its type: typed
-        "cpdef long long rebind_int(_c_Space1 self, long long t)",
-        "cdef double _f_c_rebind_ok(_c_Space1 self, long long t)",
+        "cpdef long long rebind_int(_c_Space1 _self, long long t)",
+        "cdef double _f_c_rebind_ok(_c_Space1 _self, long long t)",
     ]:
         assert decl + "\n" in pxd, decl
     assert re.search(r"cdef double\[\d+\] _v_c_rebind\n", pxd)
@@ -628,16 +628,16 @@ def test_uncached_cells(sample_dir, model):
     src = (work_dir / (model + "_nomx_cy") / "_mx_classes.py").read_text(
         encoding="utf-8")
     assert ("    @_mx_cy.ccall\n"
-            "    def scale(self, x: _mx_cy.double) -> _mx_cy.double:\n"
+            "    def scale(_self, x: _mx_cy.double) -> _mx_cy.double:\n"
             "        return x * 2.0\n") in src
-    assert "    def kw_called(self, x: _mx_cy.longlong) -> _mx_cy.longlong:\n" in src
+    assert "    def kw_called(_self, x: _mx_cy.longlong) -> _mx_cy.longlong:\n" in src
 
     # compiled callers call the uncached cells through the vtable, with C
     # arguments, rather than through a Python attribute lookup
     c_src = (work_dir / (model + "_nomx_cy") / "_mx_classes.c").read_text(
         encoding="utf-8")
     for name in ["scale", "step", "total", "positive"]:
-        assert re.search(rf"->{name}\(__pyx_v_self, ", c_src), name
+        assert re.search(rf"->{name}\(__pyx_v__self, ", c_src), name
 
     assert subprocess.run(
         [sys.executable, str(work_dir / "assert_cy.py")], env=env
