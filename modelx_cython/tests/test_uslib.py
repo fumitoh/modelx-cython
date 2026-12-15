@@ -73,13 +73,13 @@ def test_mx2cy_with_uslib(sample_dir, model):
     src = (translated / "_mx_classes.py").read_text(encoding="utf-8")
 
     # every fractional power is rewritten, over all three operand shapes
-    assert ("_mx_sys._mx_pow((1 + self.crediting_rate_ann(t)), (1 / 12))"
+    assert ("_mx_sys._mx_pow((1 + _self.crediting_rate_ann(t)), (1 / 12))"
             in src)                                     # cells call
-    assert "_mx_sys._mx_pow((1 + self.guar_rate_ann), (1 / 12))" in src  # ref
-    assert "_mx_sys._mx_pow((1 - self.mort_rate(t)), (1 / 12))" in src
+    assert "_mx_sys._mx_pow((1 + _self.guar_rate_ann), (1 / 12))" in src  # ref
+    assert "_mx_sys._mx_pow((1 - _self.mort_rate(t)), (1 / 12))" in src
     # an integer exponent never reaches the complex path, so it is left
     # exactly as modelx exported it
-    assert ("return (1 + self.inflation_rate) ** (self.policy_year(t) - 1)"
+    assert ("return (1 + _self.inflation_rate) ** (_self.policy_year(t) - 1)"
             in src)
     # nothing is left for Cython to evaluate on double complex
     c_src = (translated / "_mx_classes.c").read_text(encoding="utf-8")

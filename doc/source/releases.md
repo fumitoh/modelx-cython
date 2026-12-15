@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### The instance of the exported methods is `_self`
+
+modelx now names the instance of the methods it exports `_self`, where it
+named it `self`, so that a formula can use the name `self` for a parameter
+or a local variable
+([fumitoh/modelx#299](https://github.com/fumitoh/modelx/issues/299)).
+modelx-cython follows: it looks for `_self` in the exported package, and
+the code and the declarations it generates name the instance `_self` too.
+
+* This version translates only packages exported by a modelx that has
+  the change, which is the development version after v0.33.0.  On a
+  package exported by modelx v0.33.0 or earlier, which names the instance
+  `self`, `mx2cy` stops with `KeyError: '_self'`.
+* An earlier modelx-cython cannot translate a package exported with the
+  change.  Update modelx and modelx-cython together.
+* The compiled model returns the same values.
+
 ### Uncached cells are typed
 
 Cells that modelx exports as uncached have no `_f_` formula method: their

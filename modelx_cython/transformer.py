@@ -125,7 +125,7 @@ class PXDGenerator:
     {private_var_defs}
     {public_var_defs}
 
-        cpdef {MX_COPY_REFS}({class_name} self, object base, object base_root)
+        cpdef {MX_COPY_REFS}({class_name} {MX_SELF}, object base, object base_root)
 
     {private_meth_defs}
     {public_meth_defs}
@@ -204,6 +204,7 @@ class PXDGenerator:
             private_var_defs=textwrap.indent(self.private_var_defs(name), ' ' * 4),
             public_var_defs=textwrap.indent(self.public_var_defs(name), ' ' * 4),
             MX_COPY_REFS=MX_COPY_REFS,
+            MX_SELF=MX_SELF,
             private_meth_defs=textwrap.indent(self.private_meth_defs(name), ' ' * 4),
             public_meth_defs=textwrap.indent(self.public_meth_defs(name), ' ' * 4)
         )
@@ -328,7 +329,7 @@ class PXDGenerator:
     ) -> str:
         """Build the C-style parameter list for a cells method.
 
-        Starts with ``<cls_name> self``; parameter types come from the
+        Starts with ``<cls_name> _self``; parameter types come from the
         traced type info when available, otherwise ``object``; with
         ``formula``, they are the types of the ``_f_`` method (see
         :meth:`~modelx_cython.builder.CombinedCellsInfo.arg_type`).
@@ -337,7 +338,7 @@ class PXDGenerator:
         """
 
         cells = self.module.classes[cls_name].cells[cells_name]
-        params = [f"{cls_name} {MX_SELF}"]  # add self first
+        params = [f"{cls_name} {MX_SELF}"]  # add _self first
 
         # Add parameter type hints. Parameters with default values are
         # marked with '=*' as required for pxd declarations.
@@ -688,11 +689,11 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
     @m.call_if_inside(m.FunctionDef(name=cst.Name("__init__")))
     @m.leave(m.SimpleStatementLine())
     def remove_cache_assigns(self, original_node, updated_node):
-        """Remove ``self._v_*`` and ``self._has_*`` assignments from
+        """Remove ``_self._v_*`` and ``_self._has_*`` assignments from
         the ``__init__`` body of a space class.
 
         The dict caches of a locked class are the exception: their
-        ``self._v_<name> = {}`` stays, so that the dict exists before any
+        ``_self._v_<name> = {}`` stays, so that the dict exists before any
         thread calls the cells, instead of being created lazily on first
         use by :meth:`_add_dict_assign`, which several threads could do
         at once."""
@@ -759,14 +760,14 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
     ) -> Union[cst.Parameters, NoneType]:
         """Return ``funcdef``'s parameters with type annotations from
         the traced types (falling back to ``object`` when no type
-        information was sampled) added to the non-self parameters,
+        information was sampled) added to the parameters other than ``_self``,
         looking up the cells by the method name with any ``_f_``
         prefix stripped; an ``_f_`` method gets the types of the
         formula (see
         :meth:`~modelx_cython.builder.CombinedCellsInfo.arg_type`)."""
         param_list = list(funcdef.params.params + funcdef.params.posonly_params)[
             1:
-        ]  # remove self
+        ]  # remove _self
 
         name = funcdef.name.value
         formula = name[:len(FORMULA_PREF)] == FORMULA_PREF
@@ -776,7 +777,7 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         cells = self.module.classes[cls_name].cells[name]
 
         # Add parameter type hints
-        updated_params = [funcdef.params.params[0]]  # add self first
+        updated_params = [funcdef.params.params[0]]  # add _self first
         for param in param_list:
             param_name = param.name.value
             type_expr = cells.get_argtype_expr(param_name, formula=formula)
@@ -1082,8 +1083,8 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         """Add dict assignment in method
 
         Example:
-            if self._v_meth is None:
-                self._v_meth = {}
+            if _self._v_meth is None:
+                _self._v_meth = {}
         """
         init_stmt = cst.parse_statement(
             f"if {MX_SELF}.{VAR_PREF}{meth_name} is None:\n    {MX_SELF}.{VAR_PREF}{meth_name} = {{}}",

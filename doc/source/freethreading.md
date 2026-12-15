@@ -99,7 +99,7 @@ every Space that several threads call.
 
 ## How locked Spaces are translated
 
-A locked Space class is recognized by the `self._mx_lock = ...` assignment
+A locked Space class is recognized by the `_self._mx_lock = ...` assignment
 in its `__init__`.  Its cells keep the double-checked locking of the
 export.  Because the `_has_` flags are C fields in the compiled model, the
 flag of a cells cached in a typed variable or a C array is read through

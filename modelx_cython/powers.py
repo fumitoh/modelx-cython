@@ -215,7 +215,7 @@ class OperandKind:
 
     def _ref_kind(self, expr: cst.Attribute) -> str:
         chain = _extract_self_chain(expr)
-        # only ``self.<ref>``: a longer chain would have to be followed
+        # only ``_self.<ref>``: a longer chain would have to be followed
         # through child spaces, which this pass deliberately does not do
         if not isinstance(chain, list) or len(chain) != 1:
             return KIND_UNKNOWN
