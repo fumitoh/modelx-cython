@@ -31,9 +31,9 @@ SOURCE = textwrap.dedent('''\
             with _self._mx_lock:
                 if t in _self._v_rate:
                     return _self._v_rate[t]
-                val = _self._f_rate(t)
-                _self._v_rate[t] = val
-                return val
+                _mx_val = _self._f_rate(t)
+                _self._v_rate[t] = _mx_val
+                return _mx_val
 
 
     class _c_Projection(_mx_sys.BaseSpace):
@@ -53,9 +53,9 @@ SOURCE = textwrap.dedent('''\
             if t in _self._v_pv:
                 return _self._v_pv[t]
             else:
-                val = _self._f_pv(t)
-                _self._v_pv[t] = val
-                return val
+                _mx_val = _self._f_pv(t)
+                _self._v_pv[t] = _mx_val
+                return _mx_val
     ''')
 
 

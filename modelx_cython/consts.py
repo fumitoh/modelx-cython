@@ -62,6 +62,10 @@ MX_LOCK : str
     ``"_mx_lock"``.  Attribute holding the ``threading.RLock`` shared
     by the locked spaces of a model.  Its assignment in a space's
     ``__init__`` marks the space class as locked.
+MX_VAL : str
+    ``"_mx_val"``.  Local variable in which a generated cache method
+    keeps the value of the formula before it stores it.  It has the
+    prefix so that no parameter of the cells can have its name.
 BASE_MODEL : str
     ``"BaseModel"``.  Name of the model base class defined in
     ``_mx_sys``.
@@ -96,6 +100,7 @@ MX_SYS_MOD = FILE_PREF + "sys"
 MX_ASSIGN_REFS = GLOBAL_PREF + "assign_refs"
 MX_COPY_REFS = GLOBAL_PREF + "copy_refs"
 MX_LOCK = GLOBAL_PREF + "lock"
+MX_VAL = GLOBAL_PREF + "val"
 MX_POW = GLOBAL_PREF + "pow"
 BASE_MODEL = "BaseModel"
 SPACE_PARAMS = VAR_PREF + "space_params"

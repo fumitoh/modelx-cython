@@ -223,9 +223,9 @@ class _c_Space1:
         if t in _self._v_cached:
             return _self._v_cached[t]
         else:
-            val = _self._f_cached(t)
-            _self._v_cached[t] = val
-            return val
+            _mx_val = _self._f_cached(t)
+            _self._v_cached[t] = _mx_val
+            return _mx_val
 
     def __call__(_self, i):
         return _self

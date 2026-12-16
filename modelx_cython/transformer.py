@@ -78,6 +78,7 @@ from modelx_cython.consts import (
     MX_ASSIGN_REFS,
     MX_COPY_REFS,
     MX_LOCK,
+    MX_VAL,
     is_user_defined,
 )
 
@@ -989,10 +990,10 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
                                 if {has_expr}:
                                     return {v_expr}
                                 else:
-                                    val = {f_expr}
-                                    {v_expr} = val
+                                    {MX_VAL} = {f_expr}
+                                    {v_expr} = {MX_VAL}
                                     {has_expr} = True
-                                    return val
+                                    return {MX_VAL}
                                 """)
                         if_stmt = (
                             f"if {idx_range}:\n"
@@ -1072,10 +1073,10 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
             with {MX_SELF}.{MX_LOCK}:
                 if {has_expr}:
                     return {v_expr}
-                val = {f_expr}
-                {v_expr} = val
+                {MX_VAL} = {f_expr}
+                {v_expr} = {MX_VAL}
                 {store}
-                return val
+                return {MX_VAL}
             """)
         return textwrap.indent(body, " " * indent)
 
