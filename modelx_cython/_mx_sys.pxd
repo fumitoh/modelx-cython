@@ -33,23 +33,25 @@ cdef inline double _mx_pow(double b, double e) except? -1.0:
 
 cdef extern from *:
     """
-    /* Acquire/release accessors for the _has_ flags of locked Spaces.
-       The writer stores the cached value, then the flag with release
-       semantics, under the model lock; a reader that sees the flag with
-       acquire semantics is therefore guaranteed to see the value, without
-       taking the lock. pyatomic.h is included by Python.h from CPython 3.13,
-       the first version with a free-threaded build; a build with the GIL
-       needs no ordering, and neither does an older version of Python. */
+    /* Atomic accessors for the _has_ flags of locked Spaces.
+       The writer stores the cached value, then the flag, under the model
+       lock; a reader that sees the flag is therefore guaranteed to see the
+       value, without taking the lock. A flag is one byte, and pyatomic.h has
+       no acquire/release pair for a byte, so the load and the store are the
+       sequentially consistent ones, which order at least as strongly.
+       pyatomic.h is included by Python.h from CPython 3.13, the first
+       version with a free-threaded build; a build with the GIL needs no
+       ordering, and neither does an older version of Python. */
     #if defined(Py_GIL_DISABLED)
-    #define __MX_LOAD_FLAG(p)      _Py_atomic_load_int_acquire((const int *)(p))
-    #define __MX_STORE_FLAG(p, v)  _Py_atomic_store_int_release((int *)(p), (v))
+    #define __MX_LOAD_FLAG(p)      _Py_atomic_load_uint8((const uint8_t *)(p))
+    #define __MX_STORE_FLAG(p, v)  _Py_atomic_store_uint8((uint8_t *)(p), (uint8_t)(v))
     #else
     #define __MX_LOAD_FLAG(p)      (*(p))
-    #define __MX_STORE_FLAG(p, v)  ((void)(*(p) = (v)))
+    #define __MX_STORE_FLAG(p, v)  ((void)(*(p) = (unsigned char)(v)))
     #endif
     """
-    bint _mx_load_flag "__MX_LOAD_FLAG" (bint *p) noexcept nogil
-    void _mx_store_flag "__MX_STORE_FLAG" (bint *p, bint v) noexcept nogil
+    bint _mx_load_flag "__MX_LOAD_FLAG" (unsigned char *p) noexcept nogil
+    void _mx_store_flag "__MX_STORE_FLAG" (unsigned char *p, bint v) noexcept nogil
 
 cdef class BaseMxObject:
     pass

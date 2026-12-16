@@ -82,7 +82,7 @@ from modelx_cython.consts import (
     is_user_defined,
 )
 
-from modelx_cython.typedefs import CY_BOOL_T
+from modelx_cython.typedefs import CY_FLAG_T, CY_FLAG_T_P
 
 class PXDGenerator:
     """Generate a Cython ``.pxd`` declaration file for a model module.
@@ -230,11 +230,12 @@ class PXDGenerator:
 
         For each non-special cells with a ``_f_`` formula method: a
         cells with parameters gets a C-array value cache ``_v_<name>``
-        and a ``bint`` flag array ``_has_<name>`` when typed and
-        arrayable, or a single ``cdef dict _v_<name>`` otherwise; a
-        cells without parameters gets a scalar ``_v_<name>`` of its
-        return type plus a ``bint`` flag ``_has_<name>``.  Uncached
-        cells (no ``_f_`` method) get no cache storage.
+        and a flag array ``_has_<name>`` when typed and arrayable, or a
+        single ``cdef dict _v_<name>`` otherwise; a cells without
+        parameters gets a scalar ``_v_<name>`` of its return type plus
+        a flag ``_has_<name>``.  A flag is one byte
+        (:data:`~modelx_cython.typedefs.CY_FLAG_T`).  Uncached cells
+        (no ``_f_`` method) get no cache storage.
 
         Parameters
         ----------
@@ -271,7 +272,7 @@ class PXDGenerator:
 
                     has_name = HAS_PREF + cells.name
                     has_type = cells.get_array_decl_expr(
-                                rettype_expr=CY_BOOL_T, c_style=True)
+                                rettype_expr=CY_FLAG_T, c_style=True)
                     decl_stmts.append(f"cdef {has_type} {has_name}\n")
 
                 else:
@@ -279,7 +280,7 @@ class PXDGenerator:
             else:
                 rettype = cells.get_rettype_expr(c_style=True)
                 decl_stmts.append(f"cdef {rettype} {VAR_PREF + cells.name}\n")
-                decl_stmts.append(f"cdef {CY_BOOL_T} {HAS_PREF + cells.name}\n")
+                decl_stmts.append(f"cdef {CY_FLAG_T} {HAS_PREF + cells.name}\n")
 
         return "".join(decl_stmts)
 
@@ -598,7 +599,7 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
                                 + cells.name
                                 + ": "
                                 + cells.get_array_decl_expr(
-                                    rettype_expr=f"{CY_MOD}.{CY_BOOL_T}",
+                                    rettype_expr=f"{CY_MOD}.{CY_FLAG_T_P}",
                                 ),
                                 config=self._module_node.config_for_parsing,
                             )
@@ -621,7 +622,7 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
 
                     decl_stmts.append(
                         cst.parse_statement(
-                            HAS_PREF + cells.name + ": " + CY_MOD + "." + CY_BOOL_T,
+                            HAS_PREF + cells.name + ": " + CY_MOD + "." + CY_FLAG_T_P,
                             config=self._module_node.config_for_parsing,
                         )
                     )
@@ -829,8 +830,8 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         :attr:`~modelx_cython.builder.CombinedCellsInfo.is_locked`)
         keep the double-checked locking of the export: the ``_has_``
         flags are C fields here, so their bodies are regenerated with
-        the acquire/release accessors of ``_mx_sys.pxd`` on the flag,
-        and the model lock on the miss path (see :meth:`_locked_body`).
+        the atomic accessors of ``_mx_sys.pxd`` on the flag, and the
+        model lock on the miss path (see :meth:`_locked_body`).
         Dict-cached cells keep the exported body, whose dict operations
         need no ordering, without the lazy dict initialization."""
 
@@ -1057,9 +1058,9 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         The same double-checked locking as the export: the flag is read
         without the lock, and on a miss the model lock is taken, the flag
         checked again and the formula run. The flag is a C field, so it
-        is read through ``_mx_load_flag`` (an acquire load on a
-        free-threaded build) and written through ``_mx_store_flag`` (a
-        release store) after the value, which is what lets a reader that
+        is read through ``_mx_load_flag`` (an atomic load on a
+        free-threaded build) and written through ``_mx_store_flag`` (an
+        atomic store) after the value, which is what lets a reader that
         sees the flag see the value as well. The re-check under the lock
         needs no ordering of its own.
 
