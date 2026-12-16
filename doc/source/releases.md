@@ -41,6 +41,29 @@ modelx refuses a parameter that starts with an underscore.
 * A cells cached in a dict keeps the body that modelx exports, which is
   fixed in modelx after v0.33.0.
 
+### The flags of the caches take one byte
+
+A cells cached in a typed variable or in a C array has a `_has_` flag for
+each value, which says whether the value is filled.  The flags were
+declared `bint`, which is a C `int` of four bytes, so the flags of an array
+of `double` took half as much memory as its values.  They are declared
+`unsigned char` now, one byte each.
+
+* A space is smaller by three bytes for each entry of each of its C
+  arrays.  An ItemSpace of `Projection` in lifelib's `BasicTerm_SC`, which
+  has 17 arrays of 241 entries, takes 37,472 bytes where it took 49,712
+  (CPython 3.13 on Linux).
+* The flag of a cells without parameters is one byte as well, but the
+  alignment of the field after it usually takes the three bytes back.
+* The compiled model returns the same values, and no difference in speed
+  was measured.
+* In a locked Space the flags are read through `_mx_load_flag` and written
+  through `_mx_store_flag`.  On a free-threaded build these are now
+  `_Py_atomic_load_uint8` and `_Py_atomic_store_uint8`, the sequentially
+  consistent load and store of CPython's `pyatomic.h`, which has no acquire
+  and release pair for one byte.  They order at least as strongly as the
+  pair they replace.
+
 ### Uncached cells are typed
 
 Cells that modelx exports as uncached have no `_f_` formula method: their

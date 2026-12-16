@@ -237,9 +237,11 @@ A cells with no parameters is cached in a single typed variable plus a
 `_has_` flag.  A cells whose parameters are all integers and whose value
 is a numeric scalar (not an array) is cached in a fixed-size C array
 indexed by its parameters,
-with a parallel boolean array of `_has_` flags; the array sizes come from
-the spec and the observed argument maxima (see {doc}`spec`).  All other
-cells fall back to a per-cells Python dict keyed by the argument tuple.
+with a parallel array of `_has_` flags; the array sizes come from
+the spec and the observed argument maxima (see {doc}`spec`).  A flag is
+an `unsigned char`, one byte, so the flags of an array of `double` add an
+eighth to its size.  All other cells fall back to a per-cells Python dict
+keyed by the argument tuple.
 Cells that modelx exports as *uncached* have no `_f_` formula method —
 their public method is the formula itself — and get no cache storage
 in the compiled model either.
@@ -321,10 +323,13 @@ def scale(_self) -> _mx_cy.double:
 
 `_mx_load_flag` and `_mx_store_flag` are declared in `_mx_sys.pxd` by a
 verbatim C block: on a free-threaded build they are
-`_Py_atomic_load_int_acquire` and `_Py_atomic_store_int_release` from
-CPython's `pyatomic.h`, elsewhere plain accesses.  The value is stored
-before the flag, so a reader that sees the flag without the lock sees the
-value.  A dict-cached cells keeps the exported body, whose dict operations
+`_Py_atomic_load_uint8` and `_Py_atomic_store_uint8` from
+CPython's `pyatomic.h`, elsewhere plain accesses.  `pyatomic.h` has no
+acquire and release pair for one byte, so these are its sequentially
+consistent load and store, which order at least as strongly.  The value
+is stored before the flag, so a reader that sees the flag without the
+lock sees the value.
+A dict-cached cells keeps the exported body, whose dict operations
 CPython synchronizes on its own, and `remove_cache_assigns` leaves its
 `_self._v_<name> = {}` in `__init__` instead of the lazy initialization
 that unlocked classes get in `_add_dict_assign`.  `__call__` keeps the

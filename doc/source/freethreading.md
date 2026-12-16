@@ -104,7 +104,7 @@ in its `__init__`.  Its cells keep the double-checked locking of the
 export.  Because the `_has_` flags are C fields in the compiled model, the
 flag of a cells cached in a typed variable or a C array is read through
 `_mx_load_flag` and written through `_mx_store_flag`, two accessors
-declared in `_mx_sys.pxd` that are an acquire load and a release store on
+declared in `_mx_sys.pxd` that are an atomic load and an atomic store on
 a free-threaded build and plain accesses elsewhere: a thread that sees the
 flag set is guaranteed to see the value stored before it, without taking
 the lock.  On a miss the model lock is taken, the flag checked again and
