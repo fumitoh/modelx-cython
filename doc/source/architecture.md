@@ -313,10 +313,10 @@ def scale(_self) -> _mx_cy.double:
     with _self._mx_lock:
         if _self._has_scale:
             return _self._v_scale
-        val = _self._f_scale()
-        _self._v_scale = val
+        _mx_val = _self._f_scale()
+        _self._v_scale = _mx_val
         _mx_sys._mx_store_flag(_mx_cy.address(_self._has_scale), True)
-        return val
+        return _mx_val
 ```
 
 `_mx_load_flag` and `_mx_store_flag` are declared in `_mx_sys.pxd` by a

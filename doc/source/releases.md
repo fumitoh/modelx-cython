@@ -19,6 +19,28 @@ the code and the declarations it generates name the instance `_self` too.
   change.  Update modelx and modelx-cython together.
 * The compiled model returns the same values.
 
+### A cells with a parameter named `val`
+
+A cells that has a parameter named `val` returned wrong values in the
+compiled model, with no error
+([fumitoh/modelx#298](https://github.com/fumitoh/modelx/issues/298)).
+The method that caches its values kept the result of the formula in a
+local variable named `val` before storing it, so the result replaced the
+argument.  A later call whose argument equalled an earlier result returned
+that result: for `lambda val: 2 * val` asked for 1 and then 2, the compiled
+model returned 2 and 2.  A cells cached in an array checked the bounds of
+the array with the argument and then wrote at the result, which can lie
+outside the array.
+
+The variable is now named `_mx_val`, which no parameter can have, because
+modelx refuses a parameter that starts with an underscore.
+
+* modelx-cython writes the methods of the cells it caches in arrays, and
+  their forms for locked spaces, from templates of its own.  Those are
+  fixed here.
+* A cells cached in a dict keeps the body that modelx exports, which is
+  fixed in modelx after v0.33.0.
+
 ### Uncached cells are typed
 
 Cells that modelx exports as uncached have no `_f_` formula method: their

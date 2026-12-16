@@ -213,7 +213,7 @@ def test_locked_spaces(sample_dir):
         body = src.split(f"def {name}(_self)")[1].split("\n    def ")[0]
         assert f"_mx_sys._mx_load_flag(_mx_cy.address(_self._has_{name}))" in body
         assert "with _self._mx_lock:" in body
-        assert body.index(f"_self._v_{name} = val") < body.index(
+        assert body.index(f"_self._v_{name} = _mx_val") < body.index(
             f"_mx_sys._mx_store_flag(_mx_cy.address(_self._has_{name}), True)")
     for src, name in [(data, "rate"), (table, "rec")]:
         body = src.split(f"def {name}(_self")[1].split("\n    def ")[0]
@@ -642,3 +642,69 @@ def test_uncached_cells(sample_dir, model):
     assert subprocess.run(
         [sys.executable, str(work_dir / "assert_cy.py")], env=env
     ).returncode == 0
+
+
+VAL_PARAM_SAMPLE = '''\
+from ValParam_nomx import mx_model as m
+
+for s in (m.S, m.L):
+    for i in range(1, 10):
+        s.twice(i)
+        s.prod(3, i)
+        s.fib(i)
+    s.tag("a")
+    s.tag("<a>")
+'''
+
+VAL_PARAM_ASSERT = '''\
+from ValParam_nomx_cy import mx_model
+import ValParam_nomx_cy._mx_classes as classes
+
+assert classes.__file__.endswith((".so", ".pyd")), classes.__file__
+
+for s in (mx_model.S, mx_model.L):
+    # each argument below equals an earlier result
+    assert [s.twice(1), s.twice(2), s.twice(4)] == [2, 4, 8]
+    assert [s.prod(3, 3), s.prod(3, 9)] == [9, 27]
+    assert [s.fib(i) for i in range(8)] == [0, 1, 1, 2, 3, 5, 8, 13]
+    assert [s.tag("a"), s.tag("<a>")] == ["<a>", "<<a>>"]
+'''
+
+
+def test_param_named_val(tmp_path):
+    """A cells with a parameter named ``val`` is cached at its arguments
+
+    The cache methods kept the result of the formula in a local variable
+    named ``val`` before storing it, so with a parameter of that name the
+    value was stored at the result, and a later call whose argument
+    equalled an earlier result returned that result
+    (fumitoh/modelx#298).  The variable is ``_mx_val`` now, in the methods
+    that modelx-cython writes for the cells cached in arrays, in a plain
+    space (``S``) and in a locked one (``L``), and in the body that it
+    keeps from modelx for a cells cached in a dict (``tag``).
+    """
+    import modelx as mx
+
+    model = "ValParam"
+    m = mx.new_model(model)
+    for space in ("S", "L"):
+        s = m.new_space(space)
+        s.new_cells("twice", formula="lambda val: 2 * val")
+        s.new_cells("prod", formula="lambda t, val: t * val")
+        s.new_cells("fib", formula=(
+            "lambda val: val if val < 2 else fib(val - 1) + fib(val - 2)"))
+        s.new_cells("tag", formula='lambda val: "<" + val + ">"')
+    m.export(tmp_path / (model + "_nomx"), locked_spaces=["L"])
+    m.close()
+    (tmp_path / "sample.py").write_text(VAL_PARAM_SAMPLE)
+    (tmp_path / "assert_cy.py").write_text(VAL_PARAM_ASSERT)
+    env = get_env(tmp_path)
+
+    result = run_text(
+        [sys.executable, "-m", "modelx_cython", str(tmp_path / (model + "_nomx")),
+         "--sample", str(tmp_path / "sample.py"), "--no-spec"],
+        env, cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+
+    result = run_text([sys.executable, str(tmp_path / "assert_cy.py")], env)
+    assert result.returncode == 0, result.stderr
