@@ -40,8 +40,9 @@ FORMULA_PREF : str
 VAR_PREF : str
     ``"_v_"``.  Prefix of instance attributes caching cells values.
 HAS_PREF : str
-    ``"_has_"``.  Prefix of boolean instance attributes recording
-    whether the corresponding ``_v_`` cache entry holds a value.
+    ``"_has_"``.  Prefix of the instance attributes, one-byte flags,
+    recording whether the corresponding ``_v_`` cache entry holds a
+    value.
 MX_SELF : str
     ``"_self"``.  Name of the instance parameter in generated
     methods.

@@ -10,6 +10,14 @@ Attributes
 ----------
 CY_BOOL_T : str
     Cython boolean type name (``"bint"``).
+CY_FLAG_T : str
+    C-style type name of a ``_has_`` flag (``"unsigned char"``).  A flag
+    says whether a cached value is filled.  It is one byte, where
+    ``bint`` is a C ``int``, so that the flag array of a cells cached in
+    a C array takes a quarter of the memory.
+CY_FLAG_T_P : str
+    Pure-Python-mode spelling of the flag type (``"uchar"``, rendered
+    as ``_mx_cy.uchar``).
 CY_INT_T : str
     C-style integer type name (``"long long"``).
 CY_INT_T_P : str
@@ -35,6 +43,8 @@ import ctypes
 from modelx_cython.consts import CY_MOD
 
 CY_BOOL_T = "bint"
+CY_FLAG_T = "unsigned char"
+CY_FLAG_T_P = "uchar"       # For Pure Python syntax
 CY_INT_T = "long long"
 CY_INT_T_P = "longlong"     # For Pure Python syntax
 CY_INT_C_TYPE = ctypes.c_longlong

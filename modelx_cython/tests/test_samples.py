@@ -176,9 +176,9 @@ def test_locked_spaces(sample_dir):
     """A model exported with ``locked_spaces`` compiles and runs from threads.
 
     The locked classes keep the double-checked locking of the export: the
-    ``_has_`` flags go through the acquire/release accessors of
-    ``_mx_sys.pxd``, dict caches are created in ``__init__``, and the
-    unlocked export of the same model translates without any of it.
+    ``_has_`` flags go through the atomic accessors of ``_mx_sys.pxd``,
+    dict caches are created in ``__init__``, and the unlocked export of
+    the same model translates without any of it.
     """
     if not export_has_locked_spaces():
         pytest.skip("modelx export() has no locked_spaces parameter")
@@ -705,6 +705,98 @@ def test_param_named_val(tmp_path):
          "--sample", str(tmp_path / "sample.py"), "--no-spec"],
         env, cwd=tmp_path)
     assert result.returncode == 0, result.stderr
+
+    result = run_text([sys.executable, str(tmp_path / "assert_cy.py")], env)
+    assert result.returncode == 0, result.stderr
+
+
+FLAG_SIZE_SAMPLE = '''\
+from FlagSize_nomx import mx_model as m
+
+for s in (m.A, m.B, m.C, m.D):
+    s.one()
+    for t in range(3):
+        s.vec(t)
+'''
+
+FLAG_SIZE_SPEC = '''\
+{
+    "spaces": {
+        "A": {"cells_param_size": {"t": 1000}},
+        "B": {"cells_param_size": {"t": 2000}},
+        "C": {"cells_param_size": {"t": 1000}},
+        "D": {"cells_param_size": {"t": 2000}}
+    }
+}
+'''
+
+FLAG_SIZE_ASSERT = '''\
+from FlagSize_nomx_cy import mx_model
+import FlagSize_nomx_cy._mx_classes as classes
+
+assert classes.__file__.endswith((".so", ".pyd")), classes.__file__
+
+A, B, C, D = (getattr(mx_model, name) for name in "ABCD")
+
+# A and B differ only in the length of the array of vec, 1000 entries
+# against 2000, and so do C and D, which are locked.  An entry is a value
+# of 8 bytes and a flag of one byte.
+assert type(B).__basicsize__ - type(A).__basicsize__ == 1000 * (8 + 1)
+assert type(D).__basicsize__ - type(C).__basicsize__ == 1000 * (8 + 1)
+
+for s, n in ((A, 1000), (B, 2000), (C, 1000), (D, 2000)):
+    # a flag stands for its own entry only: asked for from the top, an
+    # entry next to one that is filled is still calculated
+    assert [s.vec(t) for t in (7, 6, 5, 4)] == [3.5, 3.0, 2.5, 2.0]
+    assert [s.vec(t) for t in (8, 9, 10, 11)] == [4.0, 4.5, 5.0, 5.5]
+    for _ in range(2):          # the second time from the cache
+        assert sum(s.vec(t) for t in range(n)) == 0.25 * n * (n - 1)
+        assert s.one() == 1.5
+    try:
+        s.vec(n)
+    except IndexError:
+        pass
+    else:
+        raise AssertionError("no IndexError past the end of the array")
+'''
+
+
+def test_flag_size(tmp_path):
+    """A ``_has_`` flag takes one byte
+
+    A cells cached in a C array has an array of flags of the same shape
+    that says which values are filled.  The flags were C ``int``, so those
+    of an array of ``double`` took half as much memory as the values.  They
+    are ``unsigned char`` now.  The classes of two spaces that differ only
+    in the length of one such array differ in size by nine bytes an entry,
+    in a plain space (``A`` and ``B``) and in a locked one (``C`` and
+    ``D``), whose flags go through the atomic accessors of ``_mx_sys.pxd``.
+    """
+    import modelx as mx
+
+    model = "FlagSize"
+    m = mx.new_model(model)
+    for space in "ABCD":
+        s = m.new_space(space)
+        s.new_cells("one", formula="lambda: 1.5")
+        s.new_cells("vec", formula="lambda t: 0.5 * t")
+    m.export(tmp_path / (model + "_nomx"), locked_spaces=["C", "D"])
+    m.close()
+    (tmp_path / "sample.py").write_text(FLAG_SIZE_SAMPLE)
+    (tmp_path / "spec.py").write_text(FLAG_SIZE_SPEC)
+    (tmp_path / "assert_cy.py").write_text(FLAG_SIZE_ASSERT)
+    env = get_env(tmp_path)
+
+    result = run_text(
+        [sys.executable, "-m", "modelx_cython", str(tmp_path / (model + "_nomx")),
+         "--sample", str(tmp_path / "sample.py"),
+         "--spec", str(tmp_path / "spec.py")],
+        env, cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+
+    pxd = (tmp_path / (model + "_nomx_cy") / "_mx_classes.pxd").read_text()
+    assert pxd.count("    cdef unsigned char[1000] _has_vec\n") == 2
+    assert pxd.count("    cdef unsigned char[2000] _has_vec\n") == 2
 
     result = run_text([sys.executable, str(tmp_path / "assert_cy.py")], env)
     assert result.returncode == 0, result.stderr
