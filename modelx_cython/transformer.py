@@ -38,6 +38,13 @@ anywhere in the model (C-level calls are positional-only; their
 method is the formula itself and which have no ``_f_`` method, keep
 their body and get no cache storage.
 
+A space class that modelx exported with the cap code
+(:attr:`~modelx_cython.builder.ClassInfo.is_capped`) gets the fields of
+the cap declared, and its ``_mx_clear`` method written for the compiled
+caches.  The rest of the cap code is compiled as modelx exported it,
+and so is the class of the handles that the space returns under a cap,
+which stays a plain Python class.
+
 The Cython decorators are written through the module's cython import
 alias ``_mx_cy`` (for example ``@_mx_cy.cclass`` for
 ``cython.cclass``), which :meth:`ModuleTransformer.leave_Module`
@@ -79,10 +86,12 @@ from modelx_cython.consts import (
     MX_COPY_REFS,
     MX_LOCK,
     MX_VAL,
+    MX_CLEAR,
     is_user_defined,
 )
 
-from modelx_cython.typedefs import CY_FLAG_T, CY_FLAG_T_P
+from modelx_cython.typedefs import (
+    CY_BOOL_T, CY_INT_T, CY_FLOAT_T, CY_FLAG_T, CY_FLAG_T_P, CAP_FIELDS)
 
 class PXDGenerator:
     """Generate a Cython ``.pxd`` declaration file for a model module.
@@ -202,7 +211,8 @@ class PXDGenerator:
         return self.cls_template.format(
             class_name=name,
             MX_SYS_MOD=MX_SYS_MOD,
-            private_var_defs=textwrap.indent(self.private_var_defs(name), ' ' * 4),
+            private_var_defs=textwrap.indent(
+                self.private_var_defs(name) + self.cap_var_defs(name), ' ' * 4),
             public_var_defs=textwrap.indent(self.public_var_defs(name), ' ' * 4),
             MX_COPY_REFS=MX_COPY_REFS,
             MX_SELF=MX_SELF,
@@ -283,6 +293,30 @@ class PXDGenerator:
                 decl_stmts.append(f"cdef {CY_FLAG_T} {HAS_PREF + cells.name}\n")
 
         return "".join(decl_stmts)
+
+    def cap_var_defs(self, cls_name):
+        """``cdef`` declarations for the fields of the cap.
+
+        One line per entry of
+        :data:`~modelx_cython.typedefs.CAP_FIELDS` for a capped class
+        (see :attr:`~modelx_cython.builder.ClassInfo.is_capped`), and
+        nothing for any other class.
+
+        Parameters
+        ----------
+        cls_name : str
+            Name of the class whose fields are declared.
+
+        Returns
+        -------
+        str
+            Concatenated declaration lines.
+        """
+        if not self.module.classes[cls_name].is_capped:
+            return ""
+        return "".join(
+            f"cdef {visibility + ' ' if visibility else ''}{c_type} {name}\n"
+            for name, c_type, _, visibility in CAP_FIELDS)
 
     def public_var_defs(self, cls_name):
         """``cdef public`` declarations for refs and child spaces.
@@ -627,6 +661,16 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
                         )
                     )
 
+            if cls_info.is_capped:
+                # the fields of the cap, which __init__ assigns
+                for name, _, py_type, _ in CAP_FIELDS:
+                    decl_stmts.append(
+                        cst.parse_statement(
+                            name + ": " + py_type,
+                            config=self._module_node.config_for_parsing,
+                        )
+                    )
+
             is_first = True
             for ref in self.module.classes[cls_name].refs.values():
 
@@ -902,6 +946,9 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
                     decorators=decorators, body=indented_block
                 )
 
+            elif meth_name == MX_CLEAR and cls_info.is_capped:
+                return self._clear_method(updated_node, cls_info)
+
             elif meth_name[: len(GLOBAL_PREF)] == GLOBAL_PREF:
                 # other _mx_ methods
                 return updated_node
@@ -1050,6 +1097,87 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
 
 
         return updated_node
+
+    def _clear_method(self, updated_node, cls_info):
+        """Write ``_mx_clear`` of a capped class for the compiled caches.
+
+        modelx's cap code gives the class of a parameterized space the
+        method ``_mx_clear``, which empties the values of the cells of
+        one object so that the object can be given to another ItemSpace.
+        The exported body does that with the statements that ``__init__``
+        assigns the caches with, such as ``_self._v_x = {}``.  They do not
+        fit the caches of the compiled class, which are C fields, and
+        :meth:`remove_cache_assigns` takes them out of ``__init__`` for
+        the same reason.  Here they are replaced, one cells after the
+        other, by what empties the compiled cache
+        (:meth:`_clear_stmts`).  Every other statement of the body stays
+        where it is, such as the one that raises the generation.
+        """
+        block = cst.ensure_type(updated_node.body, cst.IndentedBlock)
+        kept = [stmt for stmt in block.body
+                if self._cache_assign_target(stmt) is None]
+        clears = [
+            cst.parse_statement(
+                stmt, config=self._module_node.config_for_parsing)
+            for stmt in self._clear_stmts(cls_info)]
+        return updated_node.with_changes(
+            body=block.with_changes(body=tuple(kept) + tuple(clears)))
+
+    @staticmethod
+    def _cache_assign_target(stmt):
+        """The attribute that ``stmt`` assigns, if it is the statement
+        ``_self._v_<name> = ...`` or ``_self._has_<name> = ...``, else
+        ``None``."""
+        if not m.matches(stmt, m.SimpleStatementLine(body=(m.Assign(
+                targets=(m.AssignTarget(
+                    target=m.Attribute(value=m.Name(MX_SELF))),)),))):
+            return None
+        attr = stmt.body[0].targets[0].target.attr.value
+        if (attr[: len(VAR_PREF)] == VAR_PREF
+                or attr[: len(HAS_PREF)] == HAS_PREF):
+            return attr
+        return None
+
+    @staticmethod
+    def _clear_stmts(cls_info):
+        """The statements that empty the caches of a compiled class.
+
+        One cells after the other, in the order of their declarations
+        (see :meth:`PXDGenerator.private_var_defs`):
+
+        * a cells cached in a C array: its flags are set to zero in one
+          go.  The values need nothing: they are read only where the flag
+          is set;
+        * a cells cached in a dict: the dict is dropped.  The cells makes
+          a new one at its next call (see :meth:`_add_dict_assign`);
+        * a cells without parameters: its flag is taken off, and its
+          value is dropped unless it is a C number, so that an object it
+          holds is released;
+        * an uncached cells has nothing to empty.
+
+        Returns
+        -------
+        list of str
+            The statements as source.
+        """
+        stmts = []
+        for cells in cls_info.cells.values():
+            if cells.is_special() or not cells.has_formula_def:
+                continue
+            v_expr = f"{MX_SELF}.{VAR_PREF}{cells.name}"
+            has_expr = f"{MX_SELF}.{HAS_PREF}{cells.name}"
+            if cells.uses_dict_cache:
+                stmts.append(f"{v_expr} = None")
+            elif cells.has_args():
+                stmts.append(
+                    f"{MX_SYS_MOD}._mx_clear_flags("
+                    f"{has_expr}, {CY_MOD}.sizeof({has_expr}))")
+            else:
+                stmts.append(f"{has_expr} = False")
+                if cells.get_rettype_expr(c_style=True) not in (
+                        CY_BOOL_T, CY_INT_T, CY_FLOAT_T):
+                    stmts.append(f"{v_expr} = None")
+        return stmts
 
     @staticmethod
     def _locked_body(has_expr: str, v_expr: str, f_expr: str, indent=0) -> str:

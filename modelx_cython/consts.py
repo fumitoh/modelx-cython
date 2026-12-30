@@ -67,6 +67,30 @@ MX_VAL : str
     ``"_mx_val"``.  Local variable in which a generated cache method
     keeps the value of the formula before it stores it.  It has the
     prefix so that no parameter of the cells can have its name.
+MX_CAP : str
+    ``"_mx_cap"``.  Attribute holding the cap on the ItemSpaces of a
+    parameterized space, 0 for none.  modelx generates it, with the
+    rest of the cap code, only when it exports with ``use_item_cap``.
+    Its assignment in a space's ``__init__`` marks the space class as
+    capped.
+MX_GEN, MX_IN_USE, MX_TLS, MX_ORDER : str
+    ``"_mx_gen"``, ``"_mx_in_use"``, ``"_mx_tls"`` and ``"_mx_order"``.
+    The other attributes of a capped space class: the generation of
+    the object, which goes up when its values are cleared; whether one
+    of its cells is being calculated for a caller outside it; the
+    ``threading.local`` in which each thread keeps the ItemSpaces it
+    holds; and the parameters that the ordering check covers.
+MX_CLEAR : str
+    ``"_mx_clear"``.  Method of a capped space class that empties the
+    values of the cells of one object, so that the object can be given
+    to another ItemSpace.
+MX_ITEMSPACES : str
+    ``"_mx_itemspaces"``.  Attribute holding the ItemSpaces of a
+    parameterized space that has no cap.
+MX_THREAD_ITEMS, MX_HELD, MX_ROOT : str
+    ``"items"``, ``"held"`` and ``"_mx_root"``.  Where a thread keeps
+    the ItemSpaces it holds under a cap: ``space._mx_tls.items.held``
+    maps each key to a handle, whose ``_mx_root`` is the ItemSpace.
 BASE_MODEL : str
     ``"BaseModel"``.  Name of the model base class defined in
     ``_mx_sys``.
@@ -102,6 +126,16 @@ MX_ASSIGN_REFS = GLOBAL_PREF + "assign_refs"
 MX_COPY_REFS = GLOBAL_PREF + "copy_refs"
 MX_LOCK = GLOBAL_PREF + "lock"
 MX_VAL = GLOBAL_PREF + "val"
+MX_CAP = GLOBAL_PREF + "cap"
+MX_GEN = GLOBAL_PREF + "gen"
+MX_IN_USE = GLOBAL_PREF + "in_use"
+MX_TLS = GLOBAL_PREF + "tls"
+MX_ORDER = GLOBAL_PREF + "order"
+MX_CLEAR = GLOBAL_PREF + "clear"
+MX_ITEMSPACES = GLOBAL_PREF + "itemspaces"
+MX_THREAD_ITEMS = "items"
+MX_HELD = "held"
+MX_ROOT = GLOBAL_PREF + "root"
 MX_POW = GLOBAL_PREF + "pow"
 BASE_MODEL = "BaseModel"
 SPACE_PARAMS = VAR_PREF + "space_params"

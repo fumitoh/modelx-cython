@@ -73,7 +73,12 @@ from modelx_cython.consts import (
     MX_SYS_MOD,
     BASE_MODEL,
     SPACE_PREF,
-    SPACE_PARAMS
+    SPACE_PARAMS,
+    MX_ITEMSPACES,
+    MX_TLS,
+    MX_THREAD_ITEMS,
+    MX_HELD,
+    MX_ROOT,
 )
 
 if (3, 12) <= sys.version_info < (3, 14):
@@ -872,6 +877,23 @@ class MxCallTraceLogger(CallTraceLogger):
         for space in model._mx_spaces.values():
             self._walk_space(space, {})
 
+    @staticmethod
+    def _itemspaces(space):
+        """Yield each ItemSpace of ``space`` with its key.
+
+        Those in the dictionary of the space, and those that the thread
+        that ran the sample still holds under a cap.  modelx exports the
+        cap code only when asked to (``use_item_cap``).  With a cap, a
+        space keeps its ItemSpaces for each thread, by their handles,
+        and not in its dictionary, so a sample that sets a cap would
+        otherwise leave nothing to read the parameters from.
+        """
+        yield from getattr(space, MX_ITEMSPACES).items()
+        items = getattr(getattr(space, MX_TLS, None), MX_THREAD_ITEMS, None)
+        if items is not None:
+            for key, handle in getattr(items, MX_HELD).items():
+                yield key, getattr(handle, MX_ROOT)
+
     def _walk_space(self, top_space, params):
         """Recursively record itemspace parameter values as
         :class:`RuntimeParamInfo` in ``param_info``, keyed by space
@@ -888,7 +910,7 @@ class MxCallTraceLogger(CallTraceLogger):
                 space_name = space.__class__.__name__[len(SPACE_PREF):]
                 param_list = getattr(sys.modules[space.__class__.__module__], SPACE_PARAMS + "_" + space_name)
 
-                for k, v in space._mx_itemspaces.items():
+                for k, v in self._itemspaces(space):
                     next_params = params.copy()
                     if isinstance(k, tuple):
                         for name, arg in zip(param_list, k):
