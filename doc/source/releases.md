@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### A model exported with the cap code is translated
+
+The development version of modelx can generate the code of a cap on the
+ItemSpaces of a parameterized space
+([fumitoh/modelx#330](https://github.com/fumitoh/modelx/pull/330)).  A run
+sets the cap with `space._mx_set_item_cap(n)`, and each thread then holds
+at most `n` ItemSpaces of the space, giving the object of the oldest one to
+the next key.  modelx does not offer the option to export this way yet:
+only its `Exporter` takes `use_item_cap`.
+
+* `mx2cy` translates and compiles a package that has the cap code, with no
+  new option.  It recognises a class that has it, declares the fields of
+  the cap, and writes `_mx_clear`, which empties the caches of one object,
+  for the caches of the compiled class.
+* The compiled model gives the values of the exported model without a cap
+  and under one, and raises the same errors.  It is not optimized yet: the
+  rest of the cap code is compiled as modelx wrote it.
+* A sample script may set a cap.
+* `_mx_itemspaces`, the dict of the ItemSpaces of a space without a cap,
+  can now be read from Python in every compiled model, as in an exported
+  one.
+* A package without the cap code is translated as before.
+
 ### The instance of the exported methods is `_self`
 
 modelx now names the instance of the methods it exports `_self`, where it
