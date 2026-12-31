@@ -17,13 +17,20 @@ only its `Exporter` takes `use_item_cap`.
   the cap, and writes `_mx_clear`, which empties the caches of one object,
   for the caches of the compiled class.
 * The compiled model gives the values of the exported model without a cap
-  and under one, and raises the same errors.  It is not optimized yet: the
-  rest of the cap code is compiled as modelx wrote it.
+  and under one, and raises the same errors.
+* The path of a request for an ItemSpace is typed.  `__call__` of a class
+  with the cap code gets C types for its local variables, and
+  `ThreadItems`, the class of `_mx_sys.py` for what one thread holds of a
+  space, is an extension class.  The handle that a space returns under a
+  cap is still a plain Python class.
 * A sample script may set a cap.
-* `_mx_itemspaces`, the dict of the ItemSpaces of a space without a cap,
-  can now be read from Python in every compiled model, as in an exported
-  one.
 * A package without the cap code is translated as before.
+* This version translates only packages exported by a modelx that has the
+  cap code in `_mx_sys.py`, which is the development version since
+  [fumitoh/modelx#330](https://github.com/fumitoh/modelx/pull/330).
+  `_mx_sys.pxd` declares `ThreadItems` and `thread_items`, so on a package
+  exported earlier the build stops with `Non-extern C function
+  'thread_items' declared but not defined`.  Export the package again.
 
 ### The instance of the exported methods is `_self`
 
