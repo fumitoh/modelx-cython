@@ -854,6 +854,18 @@ class ClassInfo:
         return self.name in self.visitor.locked_classes
 
     @cached_property
+    def is_capped(self):
+        """Whether the space was exported with the cap code.
+
+        Read from the source: a capped space class assigns
+        ``_self._mx_cap`` in its ``__init__``
+        (:attr:`~modelx_cython.parser.ModuleVisitor.capped_classes`).
+        Its ItemSpaces can be capped by the run, and an object of the
+        class can then be cleared and given to another ItemSpace.
+        """
+        return self.name in self.visitor.capped_classes
+
+    @cached_property
     def cells_arg_sizes(self) -> Mapping[Tuple[str], Tuple[int]]:
         """C array cache sizes per cells parameter tuple.
 

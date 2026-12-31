@@ -291,6 +291,36 @@ def test_code_filter_ignores_other_modules():
 
 
 # --------------------------------------------------------------------
+# The ItemSpaces of a space, from which its arguments are read
+
+
+def test_itemspaces_of_a_space_under_a_cap():
+    """Those in its dictionary, and those that the thread holds.
+
+    modelx's cap code keeps the ItemSpaces of a capped space for each
+    thread: ``space._mx_tls.items.held`` maps a key to a handle, whose
+    ``_mx_root`` is the ItemSpace.
+    """
+    ns = types.SimpleNamespace
+    itemspaces = MxCallTraceLogger._itemspaces
+
+    # without the cap code, or with it and no cap: the dictionary
+    assert list(itemspaces(ns(_mx_itemspaces={1: "a", 2: "b"}))) == [
+        (1, "a"), (2, "b")]
+    assert list(itemspaces(ns(_mx_itemspaces={1: "a"}, _mx_tls=None))) == [
+        (1, "a")]
+    # a cap was set, and this thread has not used the space
+    assert list(itemspaces(ns(_mx_itemspaces={}, _mx_tls=ns()))) == []
+    # under a cap
+    held = {3: ns(_mx_root="c"), (4, 5): ns(_mx_root="d")}
+    space = ns(_mx_itemspaces={}, _mx_tls=ns(items=ns(held=held)))
+    assert list(itemspaces(space)) == [(3, "c"), ((4, 5), "d")]
+    # a cap that was set after ItemSpaces were made: both
+    space = ns(_mx_itemspaces={1: "a"}, _mx_tls=ns(items=ns(held=held)))
+    assert list(itemspaces(space)) == [(1, "a"), (3, "c"), ((4, 5), "d")]
+
+
+# --------------------------------------------------------------------
 # MxCallTraceLogger.log keeps only the traces that add something
 
 

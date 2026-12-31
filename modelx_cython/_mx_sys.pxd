@@ -1,5 +1,6 @@
 from libc.math cimport (
     pow as _mx_c_pow, floor as _mx_c_floor, isfinite as _mx_c_isfinite)
+from libc.string cimport memset as _mx_c_memset
 
 
 cdef inline double _mx_pow(double b, double e) except? -1.0:
@@ -29,6 +30,19 @@ cdef inline double _mx_pow(double b, double e) except? -1.0:
         if b == 0.0 and e < 0.0:
             raise ZeroDivisionError("0.0 cannot be raised to a negative power")
     return _mx_c_pow(b, e)
+
+
+cdef inline void _mx_clear_flags(void *flags, size_t size) noexcept nogil:
+    """Take off the ``_has_`` flags of a cells cached in a C array.
+
+    ``flags`` is the array of the flags and ``size`` its size in bytes.
+    ``_mx_clear`` of a space class that modelx exported with the cap
+    code calls it for each such cells, to make the cells calculate
+    again when the object is given to another ItemSpace.  The object
+    belongs to one thread then, so no ordering is needed, and a locked
+    space has no cap.
+    """
+    _mx_c_memset(flags, 0, size)
 
 
 cdef extern from *:
@@ -76,5 +90,8 @@ cdef class BaseSpace(BaseParent):
     cdef dict _mx_cells
 
     cdef BaseSpace _space
-    cdef dict _mx_itemspaces
+    # Public for the cap code of modelx: when it gives the object of an
+    # ItemSpace to another key, it empties this dict of the object through
+    # a variable that has no type.
+    cdef public dict _mx_itemspaces
     cdef public list _mx_roots
