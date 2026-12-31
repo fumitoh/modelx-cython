@@ -8,16 +8,20 @@ next key.  The code is generated only when the ``Exporter`` is given
 ``use_item_cap``.
 
 modelx-cython recognises such a class by the assignment of
-``_self._mx_cap`` in its ``__init__``, and does two things for it:
+``_self._mx_cap`` in its ``__init__``, and does three things for it:
 
 * it declares the fields of the cap, in the ``.pxd`` file and in the class
   of the ``.py`` file (``CAP_FIELDS``);
 * it writes ``_mx_clear``, which empties the caches of one object, for the
   caches of the compiled class.  The exported body assigns each cache as
-  ``__init__`` does, which does not fit a C array or a typed variable.
+  ``__init__`` does, which does not fit a C array or a typed variable;
+* it declares the local variables of ``__call__``, the path of every
+  request for an ItemSpace, with C types.
 
 The rest of the cap code is compiled as modelx exported it, and the class
 of the handles that a capped space returns stays a plain Python class.
+``_mx_sys.pxd`` declares what a thread holds of a capped space, the class
+``ThreadItems`` of ``_mx_sys.py``, an extension class.
 
 The tests here translate and do not compile, so they cost seconds.
 ``test_item_cap`` and ``test_basicterm_sc_item_cap`` in ``test_samples.py``
@@ -32,7 +36,8 @@ import sys
 import pytest
 
 from modelx_cython.consts import (
-    MX_CAP, MX_GEN, MX_IN_USE, MX_TLS, MX_ORDER, MX_CLEAR, MX_ITEMSPACES)
+    MX_CAP, MX_GEN, MX_IN_USE, MX_TLS, MX_ORDER, MX_CLEAR, MX_ITEMSPACES,
+    MX_ROOT, MX_THREAD_ITEMS_CLS, MX_ITEMS, MX_WAY, MX_KEY, MX_LAST)
 from modelx_cython.parser import ModuleVisitor
 from modelx_cython.typedefs import CAP_FIELDS
 
@@ -59,6 +64,7 @@ for i in range(1, 4):
             p.mat(t, u)
     p.tag("a"); p.raw(2)
 m.Q[1].val(); m.Q[2, 3].val()
+m.S["a"].val(); m.S["b"].val()
 m.Flat.one()
 m.L[3].val()
 '''
@@ -79,6 +85,9 @@ def build_model(path):
     no cache; and the sample calls neither ``idle`` nor ``idle_at``, so
     they have no types.  ``Flat`` has no parameters and ``L[x]`` is locked,
     so neither gets the cap code.
+
+    ``S[name]`` takes a string, and the sample asks for no ItemSpace of
+    ``U[n]``, so its parameter has no type.
     """
     import modelx as mx
     from modelx.export.exporter import Exporter
@@ -96,6 +105,10 @@ def build_model(path):
     p.new_cells("idle_at", formula="lambda t: 2 * i + t")
     q = m.new_space("Q", formula="lambda a, b=2: None")
     q.new_cells("val", formula="lambda: a * b")
+    m.new_space("S", formula="lambda name: None").new_cells(
+        "val", formula="lambda: name + name")
+    m.new_space("U", formula="lambda n: None").new_cells(
+        "val", formula="lambda: n + 100")
     m.new_space("Flat").new_cells("one", formula="lambda: 1")
     m.new_space("L", formula="lambda x: None").new_cells(
         "val", formula="lambda: 2 * x")
@@ -163,12 +176,13 @@ def test_capped_classes_are_recognised(work_dir):
     visitor = ModuleVisitor(
         module="Cap_nomx._mx_classes",
         source=read(work_dir / "Cap_nomx" / "_mx_classes.py"))
-    assert visitor.capped_classes == {"_c_P", "_c_Q"}
+    assert visitor.capped_classes == {"_c_P", "_c_Q", "_c_S", "_c_U"}
     assert visitor.locked_classes == {"_c_L"}
     # the fields are not taken for child spaces, and the handle classes
     # are not taken for spaces
     assert visitor.spaces == {}
-    assert set(visitor.classes) == {"_c_P", "_c_Q", "_c_Flat", "_c_L"}
+    assert set(visitor.classes) == {
+        "_c_P", "_c_Q", "_c_S", "_c_U", "_c_Flat", "_c_L"}
     assert set(visitor.cells_info["_c_P"]) == {
         "one", "text", "vec", "mat", "tag", "raw", "idle", "idle_at",
         "__call__"}
@@ -295,36 +309,115 @@ def test_the_rest_of_the_cap_code_is_as_exported(work_dir):
     exported = classes(read(work_dir / "Cap_nomx" / "_mx_classes.py"))
     translated = classes(read(work_dir / "Cap_nomx_cy" / "_mx_classes.py"))
     assert set(exported) == set(translated) == {
-        "_c_P", "_c_Q", "_c_Flat", "_c_L", "_h_P", "_h_Q"}
+        "_c_P", "_c_Q", "_c_S", "_c_U", "_c_Flat", "_c_L",
+        "_h_P", "_h_Q", "_h_S", "_h_U"}
 
     as_exported = ["_mx_new_item", "_mx_item_cap", "_mx_set_item_cap",
                    "_mx_item_order", "_mx_set_item_order", "_mx_clear_items",
                    "__getitem__", "__delitem__", "_mx_copy_params",
                    "_mx_assign_params"]
-    for cls in ("_c_P", "_c_Q"):
+    for cls in ("_c_P", "_c_Q", "_c_S", "_c_U"):
         for name in as_exported:
             assert ast.dump(method(translated[cls], name)) == ast.dump(
                 method(exported[cls], name)), (cls, name)
-        # __call__ gets the types of its parameters, and nothing else
-        assert [ast.dump(stmt) for stmt in
-                method(translated[cls], "__call__").body] == [
+        # __call__ gets the types of its parameters and of its local
+        # variables, which are declared at its top, and nothing else
+        body = [stmt for stmt in method(translated[cls], "__call__").body
+                if not is_declaration(stmt)]
+        assert [ast.dump(stmt) for stmt in body] == [
             ast.dump(stmt) for stmt in method(exported[cls], "__call__").body]
         # _mx_clear is the one that is written anew
         assert ast.dump(method(translated[cls], MX_CLEAR)) != ast.dump(
             method(exported[cls], MX_CLEAR))
 
     # the class of the handles: a plain Python class, with its slots
-    for cls in ("_h_P", "_h_Q"):
+    for cls in ("_h_P", "_h_Q", "_h_S", "_h_U"):
         assert ast.dump(translated[cls]) == ast.dump(exported[cls])
         assert not translated[cls].decorator_list
         assert "__slots__" in ast.unparse(translated[cls])
-    for cls in ("_c_P", "_c_Q", "_c_Flat", "_c_L"):
+    for cls in ("_c_P", "_c_Q", "_c_S", "_c_U", "_c_Flat", "_c_L"):
         assert ast.unparse(translated[cls].decorator_list[0]) == (
             "_mx_cy.cclass")
         assert "__slots__" not in ast.unparse(translated[cls])
     # and it is in no .pxd file
     pxd = read(work_dir / "Cap_nomx_cy" / "_mx_classes.pxd")
-    assert "_h_P" not in pxd and "_h_Q" not in pxd
+    assert "_h_" not in pxd
+
+
+def is_declaration(stmt):
+    """Whether ``stmt`` declares a variable and gives it no value."""
+    return isinstance(stmt, ast.AnnAssign) and stmt.value is None
+
+
+def declared_locals(class_node):
+    """The variables that ``__call__`` declares at its top, with their
+    types, in the order of the declarations."""
+    body = method(class_node, "__call__").body
+    count = next(n for n, stmt in enumerate(body) if not is_declaration(stmt))
+    # no declaration further down
+    assert not any(isinstance(node, ast.AnnAssign)
+                   for stmt in body[count:] for node in ast.walk(stmt))
+    return {stmt.target.id: ast.unparse(stmt.annotation)
+            for stmt in body[:count]}
+
+
+def test_the_locals_of_call_are_declared(work_dir):
+    """With C types, by what the space takes for its key."""
+    exported = classes(read(work_dir / "Cap_nomx" / "_mx_classes.py"))
+    translated = classes(read(work_dir / "Cap_nomx_cy" / "_mx_classes.py"))
+    assert (MX_CAP, MX_ITEMS, MX_ROOT, MX_WAY, MX_KEY, MX_LAST) == (
+        "_mx_cap", "_mx_items", "_mx_root", "_mx_way", "_mx_key", "_mx_last")
+    assert MX_THREAD_ITEMS_CLS == "ThreadItems"
+
+    def common(cls):
+        return {"_mx_cap": "_mx_cy.longlong",
+                "_mx_items": "_mx_sys.ThreadItems",
+                "_mx_root": cls}
+
+    # one parameter that is a C integer: the ordering check on C integers
+    assert declared_locals(translated["_c_P"]) == dict(
+        common("_c_P"), _mx_way="_mx_cy.int",
+        _mx_key="_mx_cy.longlong", _mx_last="_mx_cy.longlong")
+    assert ast.unparse(method(translated["_c_P"], "__call__").args) == (
+        "_self, i: _mx_cy.longlong")
+    # one parameter that is a string: the key stays a Python object
+    assert declared_locals(translated["_c_S"]) == dict(
+        common("_c_S"), _mx_way="_mx_cy.int")
+    assert ast.unparse(method(translated["_c_S"], "__call__").args) == (
+        "_self, name: str")
+    # one parameter that the sample gave no type: the same
+    assert declared_locals(translated["_c_U"]) == dict(
+        common("_c_U"), _mx_way="_mx_cy.int")
+    assert ast.unparse(method(translated["_c_U"], "__call__").args) == (
+        "_self, n")
+    # several parameters: the key is a tuple, and the ordering check is a
+    # function of _mx_sys, which gives a list for the directions
+    assert declared_locals(translated["_c_Q"]) == common("_c_Q")
+    assert ast.unparse(method(translated["_c_Q"], "__call__").args) == (
+        "_self, a: _mx_cy.longlong, b: _mx_cy.longlong=2")
+
+    # a class without the cap code gets none
+    for cls in ("_c_L",):
+        assert declared_locals(translated[cls]) == {}
+
+    # every variable that is declared is one that the exported body
+    # assigns.  modelx-cython has to follow when modelx renames one
+    for cls in ("_c_P", "_c_Q", "_c_S", "_c_U"):
+        assigned = {
+            target.id
+            for node in ast.walk(method(exported[cls], "__call__"))
+            if isinstance(node, ast.Assign)
+            for target in node.targets if isinstance(target, ast.Name)}
+        assert set(declared_locals(translated[cls])) <= assigned, cls
+        # the object: from the dict of the space, from the handle of the
+        # oldest one, and from the method that makes a new one
+        assert "_mx_root" in assigned and "_mx_items" in assigned
+    # the direction is a number in the form for one parameter only
+    one = ast.unparse(method(exported["_c_P"], "__call__"))
+    several = ast.unparse(method(exported["_c_Q"], "__call__"))
+    assert "_mx_way = 0\n" in one and "_mx_last = next(reversed(" in one
+    assert "_mx_way = _mx_sys.check_item_order(" in several
+    assert "_mx_last" not in several
 
 
 def test_mx_sys_pxd(work_dir):
@@ -334,8 +427,26 @@ def test_mx_sys_pxd(work_dir):
     assert ("cdef inline void _mx_clear_flags(void *flags, size_t size) "
             "noexcept nogil:\n") in sys_pxd
     assert "    _mx_c_memset(flags, 0, size)\n" in sys_pxd
-    # the cap code empties the dict of an object through an untyped variable
-    assert "    cdef public dict %s\n" % MX_ITEMSPACES in sys_pxd
+    # the dict of a space is no more public than without the cap code: the
+    # cap code reaches it through a variable of the class
+    assert "    cdef dict %s\n" % MX_ITEMSPACES in sys_pxd
+    assert "public dict %s" % MX_ITEMSPACES not in sys_pxd
+    # what a thread holds of a capped space, an extension class, and the
+    # function that gives the thread its own, a C function
+    record = sys_pxd.split("cdef class %s:\n" % MX_THREAD_ITEMS_CLS)[1].split(
+        "\ncpdef ")[0]
+    assert [line.strip() for line in record.splitlines()
+            if line.strip() and not line.strip().startswith("#")] == [
+        "cdef public dict held", "cdef public object way"]
+    assert "\ncpdef ThreadItems thread_items(object store)\n" in sys_pxd
+    # _mx_sys.py of modelx has both, with these members
+    exported = classes(read(work_dir / "Cap_nomx" / "_mx_sys.py"))
+    assert ast.unparse(exported["ThreadItems"]).count(
+        "__slots__ = ('held', 'way')") == 1
+    functions = {node.name: node for node in ast.parse(
+        read(work_dir / "Cap_nomx" / "_mx_sys.py")).body
+        if isinstance(node, ast.FunctionDef)}
+    assert ast.unparse(functions["thread_items"].args) == "store"
     # the same file whatever the export
     assert sys_pxd == read(work_dir / "Plain_nomx_cy" / "_mx_sys.pxd")
 

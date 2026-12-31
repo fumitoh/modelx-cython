@@ -693,313 +693,313 @@ class _c_Projection(_mx_sys.BaseSpace):
         if t in _self._v_age:
             return _self._v_age[t]
         else:
-            val = _self._f_age(t)
-            _self._v_age[t] = val
-            return val
+            _mx_val = _self._f_age(t)
+            _self._v_age[t] = _mx_val
+            return _mx_val
 
     def age_at_entry(_self):
         if _self._has_age_at_entry:
             return _self._v_age_at_entry
         else:
-            val = _self._v_age_at_entry = _self._f_age_at_entry()
+            _mx_val = _self._v_age_at_entry = _self._f_age_at_entry()
             _self._has_age_at_entry = True
-            return val
+            return _mx_val
 
     def check_pv_net_cf(_self):
         if _self._has_check_pv_net_cf:
             return _self._v_check_pv_net_cf
         else:
-            val = _self._v_check_pv_net_cf = _self._f_check_pv_net_cf()
+            _mx_val = _self._v_check_pv_net_cf = _self._f_check_pv_net_cf()
             _self._has_check_pv_net_cf = True
-            return val
+            return _mx_val
 
     def claim_pp(_self, t):
         if t in _self._v_claim_pp:
             return _self._v_claim_pp[t]
         else:
-            val = _self._f_claim_pp(t)
-            _self._v_claim_pp[t] = val
-            return val
+            _mx_val = _self._f_claim_pp(t)
+            _self._v_claim_pp[t] = _mx_val
+            return _mx_val
 
     def claims(_self, t):
         if t in _self._v_claims:
             return _self._v_claims[t]
         else:
-            val = _self._f_claims(t)
-            _self._v_claims[t] = val
-            return val
+            _mx_val = _self._f_claims(t)
+            _self._v_claims[t] = _mx_val
+            return _mx_val
 
     def commissions(_self, t):
         if t in _self._v_commissions:
             return _self._v_commissions[t]
         else:
-            val = _self._f_commissions(t)
-            _self._v_commissions[t] = val
-            return val
+            _mx_val = _self._f_commissions(t)
+            _self._v_commissions[t] = _mx_val
+            return _mx_val
 
     def disc_factor(_self, t):
         if t in _self._v_disc_factor:
             return _self._v_disc_factor[t]
         else:
-            val = _self._f_disc_factor(t)
-            _self._v_disc_factor[t] = val
-            return val
+            _mx_val = _self._f_disc_factor(t)
+            _self._v_disc_factor[t] = _mx_val
+            return _mx_val
 
     def disc_rate_mth(_self, t):
         if t in _self._v_disc_rate_mth:
             return _self._v_disc_rate_mth[t]
         else:
-            val = _self._f_disc_rate_mth(t)
-            _self._v_disc_rate_mth[t] = val
-            return val
+            _mx_val = _self._f_disc_rate_mth(t)
+            _self._v_disc_rate_mth[t] = _mx_val
+            return _mx_val
 
     def duration(_self, t):
         if t in _self._v_duration:
             return _self._v_duration[t]
         else:
-            val = _self._f_duration(t)
-            _self._v_duration[t] = val
-            return val
+            _mx_val = _self._f_duration(t)
+            _self._v_duration[t] = _mx_val
+            return _mx_val
 
     def expense_acq(_self):
         if _self._has_expense_acq:
             return _self._v_expense_acq
         else:
-            val = _self._v_expense_acq = _self._f_expense_acq()
+            _mx_val = _self._v_expense_acq = _self._f_expense_acq()
             _self._has_expense_acq = True
-            return val
+            return _mx_val
 
     def expense_maint(_self):
         if _self._has_expense_maint:
             return _self._v_expense_maint
         else:
-            val = _self._v_expense_maint = _self._f_expense_maint()
+            _mx_val = _self._v_expense_maint = _self._f_expense_maint()
             _self._has_expense_maint = True
-            return val
+            return _mx_val
 
     def expenses(_self, t):
         if t in _self._v_expenses:
             return _self._v_expenses[t]
         else:
-            val = _self._f_expenses(t)
-            _self._v_expenses[t] = val
-            return val
+            _mx_val = _self._f_expenses(t)
+            _self._v_expenses[t] = _mx_val
+            return _mx_val
 
     def inflation_factor(_self, t):
         if t in _self._v_inflation_factor:
             return _self._v_inflation_factor[t]
         else:
-            val = _self._f_inflation_factor(t)
-            _self._v_inflation_factor[t] = val
-            return val
+            _mx_val = _self._f_inflation_factor(t)
+            _self._v_inflation_factor[t] = _mx_val
+            return _mx_val
 
     def inflation_rate(_self):
         if _self._has_inflation_rate:
             return _self._v_inflation_rate
         else:
-            val = _self._v_inflation_rate = _self._f_inflation_rate()
+            _mx_val = _self._v_inflation_rate = _self._f_inflation_rate()
             _self._has_inflation_rate = True
-            return val
+            return _mx_val
 
     def lapse_rate(_self, t):
         if t in _self._v_lapse_rate:
             return _self._v_lapse_rate[t]
         else:
-            val = _self._f_lapse_rate(t)
-            _self._v_lapse_rate[t] = val
-            return val
+            _mx_val = _self._f_lapse_rate(t)
+            _self._v_lapse_rate[t] = _mx_val
+            return _mx_val
 
     def loading_prem(_self):
         if _self._has_loading_prem:
             return _self._v_loading_prem
         else:
-            val = _self._v_loading_prem = _self._f_loading_prem()
+            _mx_val = _self._v_loading_prem = _self._f_loading_prem()
             _self._has_loading_prem = True
-            return val
+            return _mx_val
 
     def mort_rate(_self, t):
         if t in _self._v_mort_rate:
             return _self._v_mort_rate[t]
         else:
-            val = _self._f_mort_rate(t)
-            _self._v_mort_rate[t] = val
-            return val
+            _mx_val = _self._f_mort_rate(t)
+            _self._v_mort_rate[t] = _mx_val
+            return _mx_val
 
     def mort_rate_mth(_self, t):
         if t in _self._v_mort_rate_mth:
             return _self._v_mort_rate_mth[t]
         else:
-            val = _self._f_mort_rate_mth(t)
-            _self._v_mort_rate_mth[t] = val
-            return val
+            _mx_val = _self._f_mort_rate_mth(t)
+            _self._v_mort_rate_mth[t] = _mx_val
+            return _mx_val
 
     def net_cf(_self, t):
         if t in _self._v_net_cf:
             return _self._v_net_cf[t]
         else:
-            val = _self._f_net_cf(t)
-            _self._v_net_cf[t] = val
-            return val
+            _mx_val = _self._f_net_cf(t)
+            _self._v_net_cf[t] = _mx_val
+            return _mx_val
 
     def net_premium_pp(_self):
         if _self._has_net_premium_pp:
             return _self._v_net_premium_pp
         else:
-            val = _self._v_net_premium_pp = _self._f_net_premium_pp()
+            _mx_val = _self._v_net_premium_pp = _self._f_net_premium_pp()
             _self._has_net_premium_pp = True
-            return val
+            return _mx_val
 
     def policy_term(_self):
         if _self._has_policy_term:
             return _self._v_policy_term
         else:
-            val = _self._v_policy_term = _self._f_policy_term()
+            _mx_val = _self._v_policy_term = _self._f_policy_term()
             _self._has_policy_term = True
-            return val
+            return _mx_val
 
     def pols_death(_self, t):
         if t in _self._v_pols_death:
             return _self._v_pols_death[t]
         else:
-            val = _self._f_pols_death(t)
-            _self._v_pols_death[t] = val
-            return val
+            _mx_val = _self._f_pols_death(t)
+            _self._v_pols_death[t] = _mx_val
+            return _mx_val
 
     def pols_if(_self, t):
         if t in _self._v_pols_if:
             return _self._v_pols_if[t]
         else:
-            val = _self._f_pols_if(t)
-            _self._v_pols_if[t] = val
-            return val
+            _mx_val = _self._f_pols_if(t)
+            _self._v_pols_if[t] = _mx_val
+            return _mx_val
 
     def pols_if_init(_self):
         if _self._has_pols_if_init:
             return _self._v_pols_if_init
         else:
-            val = _self._v_pols_if_init = _self._f_pols_if_init()
+            _mx_val = _self._v_pols_if_init = _self._f_pols_if_init()
             _self._has_pols_if_init = True
-            return val
+            return _mx_val
 
     def pols_lapse(_self, t):
         if t in _self._v_pols_lapse:
             return _self._v_pols_lapse[t]
         else:
-            val = _self._f_pols_lapse(t)
-            _self._v_pols_lapse[t] = val
-            return val
+            _mx_val = _self._f_pols_lapse(t)
+            _self._v_pols_lapse[t] = _mx_val
+            return _mx_val
 
     def pols_maturity(_self, t):
         if t in _self._v_pols_maturity:
             return _self._v_pols_maturity[t]
         else:
-            val = _self._f_pols_maturity(t)
-            _self._v_pols_maturity[t] = val
-            return val
+            _mx_val = _self._f_pols_maturity(t)
+            _self._v_pols_maturity[t] = _mx_val
+            return _mx_val
 
     def premium_pp(_self):
         if _self._has_premium_pp:
             return _self._v_premium_pp
         else:
-            val = _self._v_premium_pp = _self._f_premium_pp()
+            _mx_val = _self._v_premium_pp = _self._f_premium_pp()
             _self._has_premium_pp = True
-            return val
+            return _mx_val
 
     def premiums(_self, t):
         if t in _self._v_premiums:
             return _self._v_premiums[t]
         else:
-            val = _self._f_premiums(t)
-            _self._v_premiums[t] = val
-            return val
+            _mx_val = _self._f_premiums(t)
+            _self._v_premiums[t] = _mx_val
+            return _mx_val
 
     def proj_len(_self):
         if _self._has_proj_len:
             return _self._v_proj_len
         else:
-            val = _self._v_proj_len = _self._f_proj_len()
+            _mx_val = _self._v_proj_len = _self._f_proj_len()
             _self._has_proj_len = True
-            return val
+            return _mx_val
 
     def pv_claims(_self):
         if _self._has_pv_claims:
             return _self._v_pv_claims
         else:
-            val = _self._v_pv_claims = _self._f_pv_claims()
+            _mx_val = _self._v_pv_claims = _self._f_pv_claims()
             _self._has_pv_claims = True
-            return val
+            return _mx_val
 
     def pv_commissions(_self):
         if _self._has_pv_commissions:
             return _self._v_pv_commissions
         else:
-            val = _self._v_pv_commissions = _self._f_pv_commissions()
+            _mx_val = _self._v_pv_commissions = _self._f_pv_commissions()
             _self._has_pv_commissions = True
-            return val
+            return _mx_val
 
     def pv_expenses(_self):
         if _self._has_pv_expenses:
             return _self._v_pv_expenses
         else:
-            val = _self._v_pv_expenses = _self._f_pv_expenses()
+            _mx_val = _self._v_pv_expenses = _self._f_pv_expenses()
             _self._has_pv_expenses = True
-            return val
+            return _mx_val
 
     def pv_net_cf(_self):
         if _self._has_pv_net_cf:
             return _self._v_pv_net_cf
         else:
-            val = _self._v_pv_net_cf = _self._f_pv_net_cf()
+            _mx_val = _self._v_pv_net_cf = _self._f_pv_net_cf()
             _self._has_pv_net_cf = True
-            return val
+            return _mx_val
 
     def pv_pols_if(_self):
         if _self._has_pv_pols_if:
             return _self._v_pv_pols_if
         else:
-            val = _self._v_pv_pols_if = _self._f_pv_pols_if()
+            _mx_val = _self._v_pv_pols_if = _self._f_pv_pols_if()
             _self._has_pv_pols_if = True
-            return val
+            return _mx_val
 
     def pv_premiums(_self):
         if _self._has_pv_premiums:
             return _self._v_pv_premiums
         else:
-            val = _self._v_pv_premiums = _self._f_pv_premiums()
+            _mx_val = _self._v_pv_premiums = _self._f_pv_premiums()
             _self._has_pv_premiums = True
-            return val
+            return _mx_val
 
     def result_cf(_self):
         if _self._has_result_cf:
             return _self._v_result_cf
         else:
-            val = _self._v_result_cf = _self._f_result_cf()
+            _mx_val = _self._v_result_cf = _self._f_result_cf()
             _self._has_result_cf = True
-            return val
+            return _mx_val
 
     def result_pv(_self):
         if _self._has_result_pv:
             return _self._v_result_pv
         else:
-            val = _self._v_result_pv = _self._f_result_pv()
+            _mx_val = _self._v_result_pv = _self._f_result_pv()
             _self._has_result_pv = True
-            return val
+            return _mx_val
 
     def sex(_self):
         if _self._has_sex:
             return _self._v_sex
         else:
-            val = _self._v_sex = _self._f_sex()
+            _mx_val = _self._v_sex = _self._f_sex()
             _self._has_sex = True
-            return val
+            return _mx_val
 
     def sum_assured(_self):
         if _self._has_sum_assured:
             return _self._v_sum_assured
         else:
-            val = _self._v_sum_assured = _self._f_sum_assured()
+            _mx_val = _self._v_sum_assured = _self._f_sum_assured()
             _self._has_sum_assured = True
-            return val
+            return _mx_val
 
 
 
@@ -1107,9 +1107,9 @@ class _c_Data(_mx_sys.BaseSpace):
     def _mx_assign_refs(_self, io_data, pickle_data):
 
         # Reference assignment
-        _self.disc_rate_ann = io_data[140290110965360]
-        _self.mort_table = io_data[140290110583536]
-        _self.model_point_table = io_data[140290120695280]
+        _self.disc_rate_ann = io_data[140551868805456]
+        _self.mort_table = io_data[140551868682832]
+        _self.model_point_table = io_data[140551869204416]
         _self.np = _mx_sys.import_module('numpy')
 
     def _mx_copy_refs(_self, base, base_root):
@@ -1198,65 +1198,65 @@ class _c_Data(_mx_sys.BaseSpace):
         if _self._has_age_at_entry:
             return _self._v_age_at_entry
         else:
-            val = _self._v_age_at_entry = _self._f_age_at_entry()
+            _mx_val = _self._v_age_at_entry = _self._f_age_at_entry()
             _self._has_age_at_entry = True
-            return val
+            return _mx_val
 
     def sex(_self):
         if _self._has_sex:
             return _self._v_sex
         else:
-            val = _self._v_sex = _self._f_sex()
+            _mx_val = _self._v_sex = _self._f_sex()
             _self._has_sex = True
-            return val
+            return _mx_val
 
     def policy_term(_self):
         if _self._has_policy_term:
             return _self._v_policy_term
         else:
-            val = _self._v_policy_term = _self._f_policy_term()
+            _mx_val = _self._v_policy_term = _self._f_policy_term()
             _self._has_policy_term = True
-            return val
+            return _mx_val
 
     def policy_count(_self):
         if _self._has_policy_count:
             return _self._v_policy_count
         else:
-            val = _self._v_policy_count = _self._f_policy_count()
+            _mx_val = _self._v_policy_count = _self._f_policy_count()
             _self._has_policy_count = True
-            return val
+            return _mx_val
 
     def sum_assured(_self):
         if _self._has_sum_assured:
             return _self._v_sum_assured
         else:
-            val = _self._v_sum_assured = _self._f_sum_assured()
+            _mx_val = _self._v_sum_assured = _self._f_sum_assured()
             _self._has_sum_assured = True
-            return val
+            return _mx_val
 
     def point_id(_self):
         if _self._has_point_id:
             return _self._v_point_id
         else:
-            val = _self._v_point_id = _self._f_point_id()
+            _mx_val = _self._v_point_id = _self._f_point_id()
             _self._has_point_id = True
-            return val
+            return _mx_val
 
     def mort_table_array(_self):
         if _self._has_mort_table_array:
             return _self._v_mort_table_array
         else:
-            val = _self._v_mort_table_array = _self._f_mort_table_array()
+            _mx_val = _self._v_mort_table_array = _self._f_mort_table_array()
             _self._has_mort_table_array = True
-            return val
+            return _mx_val
 
     def disc_rate_ann_array(_self):
         if _self._has_disc_rate_ann_array:
             return _self._v_disc_rate_ann_array
         else:
-            val = _self._v_disc_rate_ann_array = _self._f_disc_rate_ann_array()
+            _mx_val = _self._v_disc_rate_ann_array = _self._f_disc_rate_ann_array()
             _self._has_disc_rate_ann_array = True
-            return val
+            return _mx_val
 
 
 

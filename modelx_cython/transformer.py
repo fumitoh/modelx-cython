@@ -40,10 +40,12 @@ their body and get no cache storage.
 
 A space class that modelx exported with the cap code
 (:attr:`~modelx_cython.builder.ClassInfo.is_capped`) gets the fields of
-the cap declared, and its ``_mx_clear`` method written for the compiled
-caches.  The rest of the cap code is compiled as modelx exported it,
-and so is the class of the handles that the space returns under a cap,
-which stays a plain Python class.
+the cap declared, its ``_mx_clear`` method written for the compiled
+caches, and C types for the local variables of its ``__call__``, which
+is the path of every request for an ItemSpace.  The rest of the cap
+code is compiled as modelx exported it, and so is the class of the
+handles that the space returns under a cap, which stays a plain Python
+class.
 
 The Cython decorators are written through the module's cython import
 alias ``_mx_cy`` (for example ``@_mx_cy.cclass`` for
@@ -87,11 +89,19 @@ from modelx_cython.consts import (
     MX_LOCK,
     MX_VAL,
     MX_CLEAR,
+    MX_CAP,
+    MX_ROOT,
+    MX_THREAD_ITEMS_CLS,
+    MX_ITEMS,
+    MX_WAY,
+    MX_KEY,
+    MX_LAST,
     is_user_defined,
 )
 
 from modelx_cython.typedefs import (
-    CY_BOOL_T, CY_INT_T, CY_FLOAT_T, CY_FLAG_T, CY_FLAG_T_P, CAP_FIELDS)
+    CY_BOOL_T, CY_INT_T, CY_INT_T_P, CY_FLOAT_T, CY_FLAG_T, CY_FLAG_T_P,
+    CAP_FIELDS)
 
 class PXDGenerator:
     """Generate a Cython ``.pxd`` declaration file for a model module.
@@ -860,7 +870,9 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         """Rewrite space-class methods: ``_f_*`` formulas to typed
         ``@_mx_cy.cfunc``, ``_mx_copy_refs`` to ``@_mx_cy.ccall`` with
         a cast of ``base``, ``__call__`` parameter hints, and cells to
-        typed ``@_mx_cy.ccall`` with array- or dict-cache bodies.
+        typed ``@_mx_cy.ccall`` with array- or dict-cache bodies.  The
+        ``__call__`` of a capped class also gets its local variables
+        declared (see :meth:`_declare_call_locals`).
 
         Cells Cython cannot compile at the C level fall back to plain
         Python: ``_f_`` formulas containing ``yield`` and public
@@ -961,7 +973,13 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
                     parameters = self._add_param_type_hints(
                         updated_node, cls_name=cls_name
                     )
-                    return updated_node.with_changes(params=parameters)
+                    updated_node = updated_node.with_changes(params=parameters)
+
+                if cls_info.is_capped:
+                    updated_node = self._declare_call_locals(
+                        updated_node, cls_info, cells)
+
+                return updated_node
 
             elif meth_name[:2] == "__":
                 # Special methods
@@ -1097,6 +1115,70 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
 
 
         return updated_node
+
+    def _declare_call_locals(self, updated_node, cls_info, cells):
+        """Declare the local variables of a capped ``__call__`` with C
+        types.
+
+        modelx's cap code gives the class of a parameterized space a
+        ``__call__`` with two paths.  Without a cap it looks the
+        ItemSpace up in the dict of the space.  Under a cap it looks it
+        up in the dict of the calling thread, and a key that the thread
+        does not hold is given the object of the oldest one.  The body
+        is compiled as modelx exported it.  Declarations at its top give
+        these of its local variables their types:
+
+        * the cap: a C integer;
+        * the ``ThreadItems`` of the calling thread, which
+          ``_mx_sys.pxd`` declares an extension class: its dict is then
+          read as a C field;
+        * the object of the ItemSpace: the class itself, so that the
+          fields and the dict of the object are read as C fields.  For
+          this variable Cython has no type to infer, because what
+          gives it its value is a dict or a method without a return
+          type;
+        * for a space with one parameter, the direction of the ordering
+          check: a C ``int``.  Where the parameter is a C integer, the
+          key and the key of the ItemSpace that the thread created last
+          are C integers too, and the check compares them in C.
+
+        A space with several parameters has its key in a tuple and its
+        ordering check in a function of ``_mx_sys``, so it gets the
+        first three only.
+
+        Parameters
+        ----------
+        updated_node : cst.FunctionDef
+            ``__call__`` of a capped class, with its parameter hints.
+        cls_info : ClassInfo
+            The class.
+        cells : CombinedCellsInfo
+            The entry of ``__call__``, which has the types of the
+            parameters of the space where the sample gave them.
+        """
+        c_int = f"{CY_MOD}.{CY_INT_T_P}"
+        types = {
+            MX_CAP: c_int,
+            MX_ITEMS: f"{MX_SYS_MOD}.{MX_THREAD_ITEMS_CLS}",
+            MX_ROOT: cls_info.name,
+        }
+        params = [
+            param.name.value for param in
+            updated_node.params.params + updated_node.params.posonly_params
+        ][1:]   # without _self
+        if len(params) == 1:
+            types[MX_WAY] = f"{CY_MOD}.int"
+            if cells.get_argtype_expr(params[0]) == c_int:
+                types[MX_KEY] = types[MX_LAST] = c_int
+
+        decls = tuple(
+            cst.parse_statement(
+                f"{name}: {type_}",
+                config=self._module_node.config_for_parsing)
+            for name, type_ in types.items())
+        block = cst.ensure_type(updated_node.body, cst.IndentedBlock)
+        return updated_node.with_changes(
+            body=block.with_changes(body=decls + tuple(block.body)))
 
     def _clear_method(self, updated_node, cls_info):
         """Write ``_mx_clear`` of a capped class for the compiled caches.

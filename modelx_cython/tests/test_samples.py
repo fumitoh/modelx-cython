@@ -263,8 +263,9 @@ def test_item_cap(sample_dir):
 
     ``assert_cy.py`` runs the compiled model and the exported one through
     the same steps: without a cap and under caps, the ordering check, the
-    handles, an ItemSpace in use, and eight threads.  ``test_item_cap.py``
-    has what the translation of such a model looks like.
+    handles, an ItemSpace in use, a key that is a string, and eight
+    threads.  ``test_item_cap.py`` has what the translation of such a model
+    looks like.
     """
     if not export_has_item_cap():
         pytest.skip("the Exporter of modelx has no use_item_cap parameter")
@@ -294,7 +295,8 @@ def test_item_cap(sample_dir):
 
     top = (new / "_mx_classes.pxd").read_text(encoding="utf-8")
     box = (new / "_m_Box" / "_mx_classes.pxd").read_text(encoding="utf-8")
-    capped = {"_c_P": top, "_c_Q": top, "_c_Empty": top, "_c_Item": box}
+    capped = {"_c_P": top, "_c_Q": top, "_c_Empty": top, "_c_S": top,
+              "_c_Item": box}
     for cls, pxd in capped.items():
         decl = pxd.split("cdef class %s(" % cls)[1].split("\ncdef class ")[0]
         assert "    cdef readonly long long _mx_cap\n" in decl, cls

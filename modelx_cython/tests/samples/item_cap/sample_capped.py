@@ -7,6 +7,7 @@ m.P._mx_set_item_cap(3)
 m.Q._mx_set_item_cap(3)
 m.Box.Item._mx_set_item_cap(1)
 m.Empty._mx_set_item_cap(1)
+m.S._mx_set_item_cap(2)
 
 for i in range(1, 6):
     p = m.P[i]
@@ -23,4 +24,5 @@ for i in range(1, 6):
 m.Q[1].val(); m.Q[2, 3].val(); m.Q[1].far()
 m.Box.Item[4].val()
 m.Empty[1]
+m.S['a'].val(); m.S['a'].after(); m.S['b'].val()
 m.L[3].val()

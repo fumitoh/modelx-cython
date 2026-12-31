@@ -2,8 +2,9 @@
 
 Each step of ``scenario`` gives a value, or the error it raised.  Exit
 status 0 when the compiled model gives what the exported model gives at
-every step, and, on a free-threaded build, importing the compiled package
-did not re-enable the GIL.  modelx tests the exported model itself.
+every step, what a thread holds is an object of an extension class in the
+compiled model, and, on a free-threaded build, importing the compiled
+package did not re-enable the GIL.  modelx tests the exported model itself.
 
 The steps use only what a script has in both models: the Cells, the
 parameters and the References of an ItemSpace, the five members that every
@@ -35,6 +36,7 @@ def scenario(package):
     discarded, in_use = mx_sys.ItemDiscardedError, mx_sys.ItemInUseError
     P, Q, item, empty, locked = (
         model.P, model.Q, model.Box.Item, model.Empty, model.L)
+    S = model.S
     steps = []
 
     def outcome(call):
@@ -68,6 +70,7 @@ def scenario(package):
 
     # -- what every Space answers, and a Space without a cap
     for space, name in ((P, 'P'), (Q, 'Q'), (item, 'Item'), (empty, 'Empty'),
+                        (S, 'S'),
                         (locked, 'L'), (model.Data, 'Data')):
         step(name + ' cap and order', lambda: (
             space._mx_item_cap, space._mx_item_order))
@@ -260,6 +263,33 @@ def scenario(package):
     step('Empty', lambda: [
         type(empty[1]).__name__, empty[1].n, empty[2].n, empty[2]._cells])
 
+    # -- a key that is a string: the ordering check compares objects
+    step('S, no cap', lambda: [
+        type(S['b']).__name__, S['b'].val(), S['a'].val(), S['b'] is S['b'],
+        S['a'].after()])
+    S._mx_clear_items()
+    S._mx_set_item_cap(2)
+    kept = {}
+    step('S, a cap of 2', lambda: [
+        type(S['a']).__name__,
+        [kept.setdefault(key, S[key]).val() for key in ('a', 'b', 'c', 'd')],
+        [outcome(kept[key].val) for key in ('a', 'b', 'c', 'd')],
+        S['c'] is kept['c'], S['d'].name, outcome(lambda: S['b']),
+        outcome(lambda: S['d'].after()), outcome(lambda: S['d~'].after())])
+    S._mx_clear_items()
+    step('S, downwards', lambda: [
+        [outcome(lambda: S[key].val()) for key in ('m', 'k', 'f', 'm', 'e')],
+        S._mx_item_order])
+    S._mx_clear_items()
+    S._mx_set_item_order(False)
+    step('S, no ordering check', lambda: [
+        outcome(lambda: S[key].val()) for key in ('c', 'a', 'b', 'a', 'c')])
+    S._mx_clear_items()
+    S._mx_set_item_order(True)
+    S._mx_set_item_cap(1)
+    step('S, in use', lambda: [
+        outcome(S['x'].after), S['x'].val(), outcome(lambda: S['w'].val())])
+
     # -- random steps with every handle kept: a handle answers for its own
     # key or raises, and never gives the value of the key that has its object
     for cap in (1, 2, 3, 5):
@@ -344,10 +374,42 @@ if __name__ == "__main__":
         outcomes['no cap, the ItemSpace itself'][0] == '_c_P',
         outcomes['cap 3, values'][0][1] == '_h_P',
         outcomes['locked, as today'][0] == '_c_L',
+        outcomes['S, a cap of 2'][:2] == ['_h_S', ['aa', 'bb', 'cc', 'dd']],
+        outcomes['S, a cap of 2'][2][:2] == [
+            "ItemDiscardedError: S['%s'] is discarded: it was obtained "
+            "before the cap or _mx_clear_items() discarded it, and can no "
+            "longer be used" % key for key in 'ab'],
+        outcomes['S, a cap of 2'][2][2:] == ['cc', 'dd'],
+        outcomes['S, downwards'][0] == [
+            'mm', 'kk', 'ff',
+            "ItemDiscardedError: S['m'] is discarded or was skipped: this "
+            "thread has moved on to ['f']", 'ee'],
+        outcomes['S, in use'][0] == (
+            "ItemInUseError: S['x'] would be discarded to make room for "
+            "S['x~'] while it is being calculated: the cap is 1"),
     ]
     if not all(checks):
         ok = False
         print('the scenario is not what it was written for:', checks)
+
+    # what only the compiled package has: the record of a thread is an
+    # object of an extension class, whose dict is a C field, and the dict
+    # of a Space is not reached from a script, as without the cap code
+    record = importlib.import_module('ItemCap_nomx_cy._mx_sys').ThreadItems()
+    try:
+        record.held = [1]
+        typed = False
+    except TypeError:
+        typed = True
+    compiled = [
+        not hasattr(record, '__dict__'), record.held == {}, record.way == 0,
+        typed,
+        hasattr(ItemCap_nomx.ItemCap.P, '_mx_itemspaces'),
+        not hasattr(ItemCap_nomx_cy.ItemCap.P, '_mx_itemspaces'),
+    ]
+    if not all(compiled):
+        ok = False
+        print('the compiled package is not as expected:', compiled)
     if not gil_before and gil_after:
         ok = False
         print('importing the compiled package re-enabled the GIL')

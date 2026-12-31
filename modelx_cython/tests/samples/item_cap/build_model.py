@@ -9,7 +9,9 @@ their runs in ``log``, which shows what was calculated again.
 Some formulas ask ``P`` itself for ItemSpaces, as ``_space._parent``: for
 the next ``i``, for the ``n`` that follow, and for their own.  ``Q[a, b]``
 has two parameters, ``Box.Item[n]`` is in a module of its own, ``Empty[n]``
-has no Cells, and ``L[x]`` is locked, so it gets no cap code.
+has no Cells, and ``L[x]`` is locked, so it gets no cap code.  ``S[name]``
+takes a string: its key is a Python object in the compiled ``__call__``,
+where the key of ``P`` is a C integer.
 
 The cap code is generated only when the ``Exporter`` is given
 ``use_item_cap``, which ``Model.export`` does not have yet.
@@ -84,6 +86,11 @@ item = box.new_space('Item', formula='lambda n: None')
 item.new_cells('val', formula='lambda: n + 1')
 
 m.new_space('Empty', formula='lambda n: None')
+
+# a key that is no integer
+s = m.new_space('S', formula='lambda name: None')
+s.new_cells('val', formula='lambda: name + name')
+s.new_cells('after', formula='lambda: _space._parent[name + "~"].val()')
 
 lk = m.new_space('L', formula='lambda x: None')
 lk.new_cells('val', formula='lambda: 2 * x')

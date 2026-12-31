@@ -351,7 +351,7 @@ A class with the cap code assigns `_self._mx_cap = 0` in its `__init__`.
 {py:class}`~modelx_cython.parser.ModuleVisitor` records such classes in
 `capped_classes`, and
 {py:attr}`ClassInfo.is_capped <modelx_cython.builder.ClassInfo.is_capped>`
-exposes it.  The transformer does two things for a capped class.
+exposes it.  The transformer does three things for a capped class.
 
 **It declares the fields of the cap**, which are listed in
 {py:data}`~modelx_cython.typedefs.CAP_FIELDS`, after the caches:
@@ -386,22 +386,55 @@ def _mx_clear(_self):
 values of an array need nothing, because they are read only where the
 flag is set.  An uncached cells has nothing to empty.
 
-The rest of the cap code is compiled as modelx exported it: `__call__`,
-`__delitem__`, `_mx_clear_items` and the methods that set and read the cap
-and the ordering check.  Three things follow from that.
+**It declares the local variables of `__call__` with C types.**
+`__call__` is the path of every request for an ItemSpace, `space[args]`.
+Without a cap it looks the ItemSpace up in the dict of the space.  Under a
+cap it looks it up in the dict of the calling thread, and a key that the
+thread does not hold is given the object of the oldest one.  The body is
+compiled as modelx exported it, under declarations at its top:
 
-* **The handles are a plain Python class.**  Under a cap `space[args]`
-  returns a handle, an object of a class `_h_<Space>` that modelx
-  generates beside `_c_<Space>`, in place of the ItemSpace.  It is not a
-  space class, so it is not decorated, keeps its `__slots__`, and is in no
-  `.pxd` file.  It reads `_mx_gen` and sets `_mx_in_use` on an object
-  whose type Cython does not know, which is why the two fields are
-  `public`.
-* **`_mx_itemspaces` is `public`** on `BaseSpace` in `_mx_sys.pxd`.
-  `__call__` empties this dict of the object that it gives to another key,
-  through a variable that has no type.
-* **The per-thread record is a plain class** as well, `ThreadItems` in
-  `_mx_sys.py`.
+```python
+def __call__(_self, i: _mx_cy.longlong):
+    _mx_cap: _mx_cy.longlong            # the cap
+    _mx_items: _mx_sys.ThreadItems      # what the calling thread holds
+    _mx_root: _c_P                      # the object of the ItemSpace
+    _mx_way: _mx_cy.int                 # the direction of the ordering check
+    _mx_key: _mx_cy.longlong            # the key asked for, and the key of the
+    _mx_last: _mx_cy.longlong           # ItemSpace that the thread created last
+    _mx_key = i                         # from here on, as exported
+    ...
+```
+
+| Variable               | Declared for                              | What the type gives |
+|------------------------|-------------------------------------------|---------------------|
+| `_mx_cap`              | Every capped class                        | The cap is compared as a C integer |
+| `_mx_items`            | Every capped class                        | The dict of the thread is read as a C field, and a key is looked up in it without a method call |
+| `_mx_root`             | Every capped class                        | The fields of the object, `_mx_in_use` and its dict among them, are read as C fields.  Cython cannot infer this type: the value comes out of a dict, or from a method without a return type |
+| `_mx_way`              | A space with one parameter                | The direction is a C `int` |
+| `_mx_key`, `_mx_last`  | A space whose one parameter is a C integer | The ordering check compares two C integers |
+
+A space with several parameters has its key in a tuple, and its ordering
+check in `check_item_order` of `_mx_sys.py`, which gives a list for the
+directions, so it gets the first three declarations only.
+
+`ThreadItems`, the class of `_mx_sys.py` for what one thread holds of one
+capped space, is an extension class: `_mx_sys.pxd` declares it, with its
+dict typed `dict`.  The same file declares `thread_items`, which gives the
+calling thread its own `ThreadItems`, a `cpdef` function, so that
+`__call__` reaches it without a Python call.  Both have to be in
+`_mx_sys.py` of the package, or Cython stops at `_mx_sys.pxd`: a package
+exported by a modelx that is older than the cap code
+([fumitoh/modelx#330](https://github.com/fumitoh/modelx/pull/330)) is
+exported again.
+
+The rest of the cap code is compiled as modelx exported it: `__delitem__`,
+`_mx_clear_items` and the methods that set and read the cap and the
+ordering check.  So is the class of the handles.  Under a cap
+`space[args]` returns a handle, an object of a class `_h_<Space>` that
+modelx generates beside `_c_<Space>`, in place of the ItemSpace.  It is not
+a space class, so it is not decorated, keeps its `__slots__`, and is in no
+`.pxd` file.  It reads `_mx_gen` and sets `_mx_in_use` on an object whose
+type Cython does not know, which is why the two fields are `public`.
 
 A sample that sets a cap is translated as one that sets none.  mx2cy reads
 the arguments of a space from the ItemSpaces that the sample left, and
