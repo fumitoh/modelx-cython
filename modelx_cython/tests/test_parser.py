@@ -145,15 +145,23 @@ def test_capped_classes():
     # the fields of the cap are not mistaken for child spaces
     assert visitor.spaces == {}
     # the class of the handles is not a space class: its methods are no
-    # cells, although one has the name of a cells
+    # cells, although one has the name of a cells.  It is recorded apart
     assert visitor.classes == ["_c_P", "_c_Flat"]
+    assert visitor.handle_classes == {"_h_P"}
     assert set(visitor.cells_info) == {"_c_P"}
     assert set(visitor.cells_info["_c_P"]) == {"val", "__call__"}
     assert visitor.formula_defs == {"_c_P": {"val"}}
 
+    # only a top-level class with the prefix is one
+    more = ModuleVisitor(
+        module="M._mx_classes", source=CAPPED_SOURCE
+        + "\n\nclass Other:\n\n    class _h_Nested:\n        pass\n")
+    assert more.handle_classes == {"_h_P"}
+
     # a model without the cap code has none
-    assert ModuleVisitor(
-        module="M._mx_classes", source=SOURCE).capped_classes == set()
+    plain = ModuleVisitor(module="M._mx_classes", source=SOURCE)
+    assert plain.capped_classes == set()
+    assert plain.handle_classes == set()
 
 
 # --------------------------------------------------------------------

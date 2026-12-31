@@ -31,6 +31,11 @@ GLOBAL_PREF : str
 MODULE_PREF : str
     ``"_m_"``.  Prefix of subpackage names holding child spaces; a
     child space ``Foo`` lives in subpackage ``_m_Foo``.
+HANDLE_PREF : str
+    ``"_h_"``.  Prefix of the classes of the handles.  modelx's cap code
+    gives each capped space class ``_c_<Space>`` a class
+    ``_h_<Space>`` beside it: under a cap the space returns an object of
+    it for an ItemSpace, in place of the ItemSpace.
 SPACE_PREF : str
     ``"_c_"``.  Prefix of the class name generated for a space;
     space ``Foo`` becomes class ``_c_Foo``.
@@ -104,7 +109,24 @@ MX_ITEMS, MX_WAY, MX_KEY, MX_LAST : str
     :data:`MX_CAP`, and the object, under that of :data:`MX_ROOT`: the
     ``ThreadItems`` of the calling thread, the direction of the
     ordering check, the key asked for, and the key of the ItemSpace
-    that the thread created last.
+    that the thread created last.  ``_mx_key`` is also the attribute
+    of a handle for the key it was made for, as ``_mx_gen`` is the one
+    for the generation that the object had then.
+MX_HANDLE : str
+    ``"_mx_handle"``.  Local variable of the capped ``__call__`` and of
+    ``_mx_clear_items`` for a handle, declared with the class of the
+    handles.
+MX_CLEAR_ITEMS : str
+    ``"_mx_clear_items"``.  Method of every space that discards its
+    ItemSpaces.  The one of a capped space class walks the handles
+    that the calling thread holds.
+MX_STALE : str
+    ``"_mx_stale"``.  Method of a handle that makes the error for an
+    ItemSpace that was discarded.
+HANDLE_FORWARDED : tuple of str
+    ``("_parent", "_model", "_name")``.  The names of modelx that a
+    handle reads from its ItemSpace, beside the parameters and the
+    references of the space.
 BASE_MODEL : str
     ``"BaseModel"``.  Name of the model base class defined in
     ``_mx_sys``.
@@ -127,6 +149,7 @@ FILE_PREF = "_mx_"
 GLOBAL_PREF = "_mx_"
 MODULE_PREF = "_m_"
 SPACE_PREF = "_c_"
+HANDLE_PREF = "_h_"
 FORMULA_PREF = "_f_"
 VAR_PREF = "_v_"
 HAS_PREF = "_has_"
@@ -155,6 +178,10 @@ MX_ITEMS = GLOBAL_PREF + "items"
 MX_WAY = GLOBAL_PREF + "way"
 MX_KEY = GLOBAL_PREF + "key"
 MX_LAST = GLOBAL_PREF + "last"
+MX_HANDLE = GLOBAL_PREF + "handle"
+MX_CLEAR_ITEMS = GLOBAL_PREF + "clear_items"
+MX_STALE = GLOBAL_PREF + "stale"
+HANDLE_FORWARDED = ("_parent", "_model", "_name")
 MX_POW = GLOBAL_PREF + "pow"
 BASE_MODEL = "BaseModel"
 SPACE_PARAMS = VAR_PREF + "space_params"
