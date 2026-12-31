@@ -90,8 +90,25 @@ cdef class BaseSpace(BaseParent):
     cdef dict _mx_cells
 
     cdef BaseSpace _space
-    # Public for the cap code of modelx: when it gives the object of an
-    # ItemSpace to another key, it empties this dict of the object through
-    # a variable that has no type.
-    cdef public dict _mx_itemspaces
+    cdef dict _mx_itemspaces
     cdef public list _mx_roots
+
+
+# What one thread holds of one Space with a cap: the cap code of modelx
+# keeps one for each thread in the threading.local of the Space.  An
+# extension class, so that __call__ of a capped class, which declares its
+# variable of this type, reads the dict as a C field.
+cdef class ThreadItems:
+
+    # key -> handle, in the order of creation.  Public, as way is, for
+    # check_item_order() of _mx_sys.py, which is given a ThreadItems
+    # without a type
+    cdef public dict held
+    # The direction of the ordering check: a number for a Space with one
+    # parameter, and a list for one with several
+    cdef public object way
+
+
+# A C function for the modules of the package, so that a request for an
+# ItemSpace under a cap makes no Python call for it
+cpdef ThreadItems thread_items(object store)

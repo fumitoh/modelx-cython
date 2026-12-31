@@ -91,6 +91,20 @@ MX_THREAD_ITEMS, MX_HELD, MX_ROOT : str
     ``"items"``, ``"held"`` and ``"_mx_root"``.  Where a thread keeps
     the ItemSpaces it holds under a cap: ``space._mx_tls.items.held``
     maps each key to a handle, whose ``_mx_root`` is the ItemSpace.
+    ``_mx_root`` is also the local variable of the capped ``__call__``
+    for the object of the ItemSpace that it returns.
+MX_THREAD_ITEMS_CLS : str
+    ``"ThreadItems"``.  Class of ``_mx_sys`` for what one thread holds
+    of one capped space.  ``_mx_sys.pxd`` declares it an extension
+    class.
+MX_ITEMS, MX_WAY, MX_KEY, MX_LAST : str
+    ``"_mx_items"``, ``"_mx_way"``, ``"_mx_key"`` and ``"_mx_last"``.
+    Local variables of the capped ``__call__`` that the translation
+    declares with C types, as it does the cap, under the name of
+    :data:`MX_CAP`, and the object, under that of :data:`MX_ROOT`: the
+    ``ThreadItems`` of the calling thread, the direction of the
+    ordering check, the key asked for, and the key of the ItemSpace
+    that the thread created last.
 BASE_MODEL : str
     ``"BaseModel"``.  Name of the model base class defined in
     ``_mx_sys``.
@@ -136,6 +150,11 @@ MX_ITEMSPACES = GLOBAL_PREF + "itemspaces"
 MX_THREAD_ITEMS = "items"
 MX_HELD = "held"
 MX_ROOT = GLOBAL_PREF + "root"
+MX_THREAD_ITEMS_CLS = "ThreadItems"
+MX_ITEMS = GLOBAL_PREF + "items"
+MX_WAY = GLOBAL_PREF + "way"
+MX_KEY = GLOBAL_PREF + "key"
+MX_LAST = GLOBAL_PREF + "last"
 MX_POW = GLOBAL_PREF + "pow"
 BASE_MODEL = "BaseModel"
 SPACE_PARAMS = VAR_PREF + "space_params"

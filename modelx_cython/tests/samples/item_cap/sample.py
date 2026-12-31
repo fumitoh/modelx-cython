@@ -17,4 +17,5 @@ for i in range(1, 6):
 m.Q[1].val(); m.Q[2, 3].val(); m.Q[1].far()
 m.Box.Item[4].val()
 m.Empty[1]
+m.S['a'].val(); m.S['a'].after(); m.S['b'].val()
 m.L[3].val()
