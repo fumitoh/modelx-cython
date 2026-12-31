@@ -21,8 +21,11 @@ only its `Exporter` takes `use_item_cap`.
 * The path of a request for an ItemSpace is typed.  `__call__` of a class
   with the cap code gets C types for its local variables, and
   `ThreadItems`, the class of `_mx_sys.py` for what one thread holds of a
-  space, is an extension class.  The handle that a space returns under a
-  cap is still a plain Python class.
+  space, is an extension class.
+* The handle that a space returns under a cap is an object of an
+  extension class.  Its methods call the cells of the ItemSpace in C, and
+  it has a property for each parameter and each reference of the space,
+  and for `_parent`, `_model` and `_name`.
 * A sample script may set a cap.
 * A package without the cap code is translated as before.
 * This version translates only packages exported by a modelx that has the
