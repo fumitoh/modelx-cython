@@ -42,10 +42,12 @@ A space class that modelx exported with the cap code
 (:attr:`~modelx_cython.builder.ClassInfo.is_capped`) gets the fields of
 the cap declared, its ``_mx_clear`` method written for the compiled
 caches, and C types for the local variables of its ``__call__``, which
-is the path of every request for an ItemSpace.  The rest of the cap
-code is compiled as modelx exported it, and so is the class of the
-handles that the space returns under a cap, which stays a plain Python
-class.
+is the path of every request for an ItemSpace.  The class of the
+handles that the space returns under a cap becomes an extension class
+too, with a typed field for the object of the ItemSpace, so that its
+methods call the cells of the object in C.  It also gets a property
+for each name that it reads from the object.  The rest of the cap code
+is compiled as modelx exported it.
 
 The Cython decorators are written through the module's cython import
 alias ``_mx_cy`` (for example ``@_mx_cy.cclass`` for
@@ -96,12 +98,16 @@ from modelx_cython.consts import (
     MX_WAY,
     MX_KEY,
     MX_LAST,
+    MX_GEN,
+    MX_HANDLE,
+    MX_CLEAR_ITEMS,
+    MX_STALE,
     is_user_defined,
 )
 
 from modelx_cython.typedefs import (
     CY_BOOL_T, CY_INT_T, CY_INT_T_P, CY_FLOAT_T, CY_FLAG_T, CY_FLAG_T_P,
-    CAP_FIELDS)
+    CAP_FIELDS, HANDLE_FIELDS)
 
 class PXDGenerator:
     """Generate a Cython ``.pxd`` declaration file for a model module.
@@ -127,6 +133,9 @@ class PXDGenerator:
     cls_template : str
         Template for one ``cdef class`` block, including the
         ``_mx_copy_refs`` declaration.
+    handle_template : str
+        Template for the ``cdef class`` block of the handles of a
+        capped space class.
     module : ModuleInfo
         The module being declared.
     """
@@ -149,6 +158,12 @@ class PXDGenerator:
 
     {private_meth_defs}
     {public_meth_defs}
+    """)
+
+    handle_template = textwrap.dedent("""\
+    cdef class {handle_name}:
+
+    {field_defs}
     """)
 
     def __init__(self, module: ModuleInfo):
@@ -197,12 +212,38 @@ class PXDGenerator:
         """``cdef class`` blocks for every class in the module.
 
         One block per class, rendered by :meth:`a_class_def` and
-        joined by blank lines.
+        joined by blank lines.  The block of a capped space class is
+        followed by that of its handles (:meth:`a_handle_def`), which
+        names the space class as the type of a field.
         """
         stmts = []
         for cls in self.module.classes.keys():
             stmts.append(self.a_class_def(cls))
+            if self.module.classes[cls].handle_name:
+                stmts.append(self.a_handle_def(cls))
         return "\n\n".join(stmts)
+
+    def a_handle_def(self, name):
+        """Render the ``cdef class`` block of the handles of a capped
+        space class.
+
+        The fields are those of
+        :data:`~modelx_cython.typedefs.HANDLE_FIELDS`, the first of
+        them with the space class for its type.  The methods of the
+        class are plain ``def`` methods and need no declaration.
+
+        Parameters
+        ----------
+        name : str
+            Name of the capped space class (``_c_``-prefixed).
+        """
+        fields = "".join(
+            f"cdef {visibility + ' ' if visibility else ''}"
+            f"{c_type or name} {field}\n"
+            for field, c_type, _, visibility in HANDLE_FIELDS)
+        return self.handle_template.format(
+            handle_name=self.module.classes[name].handle_name,
+            field_defs=textwrap.indent(fields, ' ' * 4))
 
     def a_class_def(self, name):
         """Render the ``cdef class`` block for one space class.
@@ -507,7 +548,9 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
     alias), declares cache variables, refs and child spaces as
     class-level annotations, strips cache initialization from
     ``__init__``, and rewrites methods with Cython decorators, type
-    annotations and caching bodies.
+    annotations and caching bodies.  The class of the handles of a
+    capped space becomes an extension class as well (see
+    :meth:`_handle_class`).
 
     Parameters
     ----------
@@ -551,6 +594,10 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         self._resolver = resolver
         self._cells_kinds = cells_kinds or {}
         self._ref_kinds = ref_kinds or {}
+        # the classes of the handles, each with its capped space class
+        self._handles = {
+            cls_info.handle_name: cls_info
+            for cls_info in module.classes.values() if cls_info.handle_name}
 
     def _rewrite_powers(self, node, cls_info, cells):
         """Rewrite the provably real ``**`` of one formula body.
@@ -606,8 +653,15 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         prepend class-level annotations for cells cache variables
         (skipping uncached cells, which have none), refs (skipping
         those also declared as child spaces) and child-space
-        attributes; other classes pass through unchanged."""
+        attributes; the class of the handles of a capped space is
+        rewritten by :meth:`_handle_class`; other classes pass through
+        unchanged."""
         cls_name: str = original_node.name.value
+        if cls_name in self._handles and isinstance(
+            self.get_metadata(ScopeProvider, original_node), GlobalScope
+        ):
+            return self._handle_class(updated_node, self._handles[cls_name])
+
         if cls_name[: len(SPACE_PREF)] == SPACE_PREF and isinstance(
             self.get_metadata(ScopeProvider, original_node), GlobalScope
         ):
@@ -798,8 +852,11 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
 
         The statement is removed only from the body of a top-level
         space class, which is the same condition under which
-        :meth:`leave_ClassDef` attaches the decorator."""
-        if self.is_space_scope(original_node) and m.matches(
+        :meth:`leave_ClassDef` attaches the decorator, and from that of
+        the class of the handles of a capped space, which becomes an
+        extension class too."""
+        if (self.is_space_scope(original_node)
+                or self._is_handle_scope(original_node)) and m.matches(
             original_node,
             m.SimpleStatementLine(
                 body=(
@@ -889,7 +946,26 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         the atomic accessors of ``_mx_sys.pxd`` on the flag, and the
         model lock on the miss path (see :meth:`_locked_body`).
         Dict-cached cells keep the exported body, whose dict operations
-        need no ordering, without the lazy dict initialization."""
+        need no ordering, without the lazy dict initialization.
+
+        In the class of the handles of a capped space only ``__init__``
+        changes: its parameter for the object of the ItemSpace gets the
+        space class for its type."""
+
+        if self._is_handle_scope(original_node):
+            if original_node.name.value == "__init__":
+                cls_name = cst.ensure_type(
+                    self.get_parent(original_node, level=2),
+                    cst.ClassDef,
+                ).name.value
+                params = list(updated_node.params.params)
+                params[1] = params[1].with_changes(
+                    annotation=cst.Annotation(
+                        annotation=cst.Name(self._handles[cls_name].name)))
+                return updated_node.with_changes(
+                    params=updated_node.params.with_changes(
+                        params=tuple(params)))
+            return updated_node
 
         if self.is_space_scope(original_node):
             cls_name = cst.ensure_type(
@@ -960,6 +1036,13 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
 
             elif meth_name == MX_CLEAR and cls_info.is_capped:
                 return self._clear_method(updated_node, cls_info)
+
+            elif meth_name == MX_CLEAR_ITEMS and cls_info.handle_name:
+                # the handles that the calling thread holds, whose objects
+                # the method looks at and whose generation it raises
+                return self._declare_locals(updated_node, {
+                    MX_ITEMS: f"{MX_SYS_MOD}.{MX_THREAD_ITEMS_CLS}",
+                    MX_HANDLE: cls_info.handle_name})
 
             elif meth_name[: len(GLOBAL_PREF)] == GLOBAL_PREF:
                 # other _mx_ methods
@@ -1140,11 +1223,12 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         * for a space with one parameter, the direction of the ordering
           check: a C ``int``.  Where the parameter is a C integer, the
           key and the key of the ItemSpace that the thread created last
-          are C integers too, and the check compares them in C.
+          are C integers too, and the check compares them in C;
+        * the handle: the class of the handles of the space.
 
         A space with several parameters has its key in a tuple and its
         ordering check in a function of ``_mx_sys``, so it gets the
-        first three only.
+        first three and the handle only.
 
         Parameters
         ----------
@@ -1170,7 +1254,13 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
             types[MX_WAY] = f"{CY_MOD}.int"
             if cells.get_argtype_expr(params[0]) == c_int:
                 types[MX_KEY] = types[MX_LAST] = c_int
+        if cls_info.handle_name:
+            types[MX_HANDLE] = cls_info.handle_name
+        return self._declare_locals(updated_node, types)
 
+    def _declare_locals(self, updated_node, types):
+        """Put a declaration ``<name>: <type>`` for each entry of
+        ``types`` at the top of the body of a method."""
         decls = tuple(
             cst.parse_statement(
                 f"{name}: {type_}",
@@ -1179,6 +1269,82 @@ class ModuleTransformer(m.MatcherDecoratableTransformer, ParentScopeAddin):
         block = cst.ensure_type(updated_node.body, cst.IndentedBlock)
         return updated_node.with_changes(
             body=block.with_changes(body=decls + tuple(block.body)))
+
+    def _is_handle_scope(self, node, level=0):
+        """Whether the scope of ``node`` is the body of the class of the
+        handles of a capped space of this module."""
+        scope = self._get_scope(node, level)
+        return bool(
+            isinstance(scope, ClassScope)
+            and scope.name in self._handles
+            and isinstance(scope.parent, GlobalScope)
+        )
+
+    def _handle_class(self, updated_node, cls_info):
+        """Make the class of the handles of a capped space an extension
+        class.
+
+        Under a cap ``space[args]`` returns a handle, an object of the
+        class ``_h_<Space>`` that modelx generates beside
+        ``_c_<Space>``.  The handle has the object of the ItemSpace and
+        the generation that the object had when the handle was made, a
+        method for each cells that calls the cells of the object, and
+        ``__getattr__`` for every other name.
+
+        Here the class gets ``@_mx_cy.cclass`` and declarations of its
+        three attributes (:data:`~modelx_cython.typedefs.HANDLE_FIELDS`)
+        in place of ``__slots__``, which :meth:`remove_slots_decl`
+        takes out.  The attribute for the object has the space class
+        for its type.  Cython infers that type for the variable that
+        each method reads the attribute into, so the methods stay as
+        modelx exported them and call the cells of the object in C.
+
+        The class also gets a read-only property for each of the names
+        that a handle reads from the object and that the translation
+        knows (:attr:`~modelx_cython.builder.ClassInfo.forwarded_names`).
+        Each does what ``__getattr__`` does for its name.  An extension
+        class finds a property at once, and reaches ``__getattr__``
+        only through an ``AttributeError`` that it has to make first,
+        which takes several times as long.  ``__getattr__`` stays for
+        any other name.
+        """
+        config = self._module_node.config_for_parsing
+        decls = [
+            cst.parse_statement(
+                f"{field}: {py_type or cls_info.name}", config=config)
+            for field, _, py_type, _ in HANDLE_FIELDS]
+        decls[0] = decls[0].with_changes(leading_lines=(cst.EmptyLine(indent=False),))
+
+        props = [
+            cst.parse_statement(
+                textwrap.dedent(f"""\
+                    @property
+                    def {name}({MX_SELF}):
+                        if {MX_SELF}.{MX_ROOT}.{MX_GEN} != {MX_SELF}.{MX_GEN}:
+                            raise {MX_SELF}.{MX_STALE}()
+                        return {MX_SELF}.{MX_ROOT}.{name}
+                    """), config=config
+            ).with_changes(leading_lines=(cst.EmptyLine(indent=False),))
+            for name in cls_info.forwarded_names]
+        if props:
+            props[0] = props[0].with_changes(leading_lines=(
+                cst.EmptyLine(indent=False),
+                cst.EmptyLine(comment=cst.Comment(
+                    "# The names that a handle reads from the object, each as "
+                    "a property")),
+                cst.EmptyLine(comment=cst.Comment(
+                    "# that does what __getattr__ does for it")),
+                cst.EmptyLine(indent=False),
+            ))
+
+        block = cst.ensure_type(updated_node.body, cst.IndentedBlock)
+        decorator = cst.Decorator(
+            decorator=cst.Attribute(value=cst.Name(CY_MOD), attr=cst.Name("cclass"))
+        )
+        return updated_node.with_changes(
+            decorators=(decorator,),
+            body=block.with_changes(
+                body=tuple(decls) + tuple(block.body) + tuple(props)))
 
     def _clear_method(self, updated_node, cls_info):
         """Write ``_mx_clear`` of a capped class for the compiled caches.

@@ -300,10 +300,14 @@ def test_item_cap(sample_dir):
     for cls, pxd in capped.items():
         decl = pxd.split("cdef class %s(" % cls)[1].split("\ncdef class ")[0]
         assert "    cdef readonly long long _mx_cap\n" in decl, cls
+        # the class of its handles, with the object typed
+        assert ("cdef class %s:\n\n    cdef readonly %s _mx_root\n" % (
+            cls.replace("_c_", "_h_"), cls)) in pxd, cls
     # a locked space, and one without parameters, have no cap code
     for cls in ("_c_L", "_c_Data", "_c_Box"):
         decl = top.split("cdef class %s(" % cls)[1].split("\ncdef class ")[0]
         assert "_mx_cap" not in decl, cls
+        assert "cdef class %s:" % cls.replace("_c_", "_h_") not in top, cls
 
     # compile, and run it against the exported model
     assert mx2cy("sample.py") == 0

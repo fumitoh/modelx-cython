@@ -2,9 +2,10 @@
 
 Each step of ``scenario`` gives a value, or the error it raised.  Exit
 status 0 when the compiled model gives what the exported model gives at
-every step, what a thread holds is an object of an extension class in the
-compiled model, and, on a free-threaded build, importing the compiled
-package did not re-enable the GIL.  modelx tests the exported model itself.
+every step, what a thread holds and the handles are objects of extension
+classes in the compiled model, and, on a free-threaded build, importing
+the compiled package did not re-enable the GIL.  modelx tests the exported
+model itself.
 
 The steps use only what a script has in both models: the Cells, the
 parameters and the References of an ItemSpace, the five members that every
@@ -178,7 +179,9 @@ def scenario(package):
         h._name, h._parent is P, h._model is model, h._space is h,
         list(h._cells), h._cells['val'](), h._cells['at'](2),
         h._cells['val'].__self__ is h, h.val(), h.at(t=3), h.both(2, u=3),
-        h.both(u=3, t=2), hasattr(h, 'nosuch'), getattr(h, 'nosuch', 5)])
+        h.both(u=3, t=2), hasattr(h, 'nosuch'), getattr(h, 'nosuch', 5),
+        # names that the compiled handle has no property for
+        h._mx_item_cap, h._mx_item_order, h._mx_clear_items()])
     step('handle, no such attribute', lambda: h.nosuch)
     step('handle, wrong arguments', lambda: [
         outcome(lambda: h.val(1)), outcome(lambda: h.at())])
@@ -407,6 +410,36 @@ if __name__ == "__main__":
         hasattr(ItemCap_nomx.ItemCap.P, '_mx_itemspaces'),
         not hasattr(ItemCap_nomx_cy.ItemCap.P, '_mx_itemspaces'),
     ]
+
+    # the handle is an object of an extension class too.  A script reads
+    # its object, and whether the object is in use, and sets neither.
+    # The generations and the key are for the compiled code only
+    def refused(call):
+        try:
+            call()
+        except AttributeError:
+            return True
+        return False
+
+    for package, is_compiled in ((ItemCap_nomx, False), (ItemCap_nomx_cy, True)):
+        space = package.ItemCap.P
+        space._mx_clear_items()
+        space._mx_set_item_cap(1)
+        handle = space[1]
+        root = handle._mx_root
+        compiled += [
+            type(handle).__name__ == '_h_P', type(root).__name__ == '_c_P',
+            root._mx_in_use is False, handle.val() == 10,
+            refused(lambda: setattr(root, '_mx_in_use', True)) is is_compiled,
+            refused(lambda: setattr(handle, '_mx_root', root)) is is_compiled,
+            refused(lambda: root._mx_gen) is is_compiled,
+            refused(lambda: handle._mx_gen) is is_compiled,
+            refused(lambda: handle._mx_key) is is_compiled,
+        ]
+        if not is_compiled:
+            root._mx_in_use = False     # the exported model took the mark
+        space._mx_clear_items()
+        space._mx_set_item_cap(None)
     if not all(compiled):
         ok = False
         print('the compiled package is not as expected:', compiled)

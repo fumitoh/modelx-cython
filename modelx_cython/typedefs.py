@@ -34,6 +34,11 @@ CAP_FIELDS : tuple
     each as ``(name, C type, pure-Python type, visibility)``.  The
     visibility is how Python code reaches the C field: ``"public"``,
     ``"readonly"`` or ``""`` for not at all.
+HANDLE_FIELDS : tuple
+    The attributes of a handle, which modelx's cap code lists in the
+    ``__slots__`` of the class of the handles, in the same form.  The
+    type of the first, the object of the ItemSpace, is the space class,
+    and is ``None`` here.
 str_to_type : dict
     Maps the type-name strings accepted in spec files (``"bool"``,
     ``"int"``, ``"float"``, ``"str"``, ``"object"``) to the
@@ -46,7 +51,7 @@ import numbers
 import ctypes
 
 from modelx_cython.consts import (
-    CY_MOD, MX_CAP, MX_GEN, MX_IN_USE, MX_TLS, MX_ORDER)
+    CY_MOD, MX_CAP, MX_GEN, MX_IN_USE, MX_TLS, MX_ORDER, MX_ROOT, MX_KEY)
 
 CY_BOOL_T = "bint"
 CY_FLAG_T = "unsigned char"
@@ -61,11 +66,16 @@ CY_FLOAT_T = "double"
 # and sets the other.  The cap is set through a method, which checks the
 # value, so its field can only be read.
 CAP_FIELDS = (
-    (MX_GEN, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", "public"),
-    (MX_IN_USE, CY_BOOL_T, f"{CY_MOD}.{CY_BOOL_T}", "public"),
+    (MX_GEN, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", ""),
+    (MX_IN_USE, CY_BOOL_T, f"{CY_MOD}.{CY_BOOL_T}", "readonly"),
     (MX_CAP, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", "readonly"),
     (MX_TLS, "object", "object", ""),
     (MX_ORDER, "tuple", "tuple", ""),
+)
+HANDLE_FIELDS = (
+    (MX_ROOT, None, None, "readonly"),
+    (MX_GEN, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", ""),
+    (MX_KEY, "object", "object", ""),
 )
 
 

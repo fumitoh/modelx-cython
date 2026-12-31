@@ -54,6 +54,8 @@ from modelx_cython.parser import ModuleVisitor, LexicalCellsInfo, LexicalRefInfo
 from modelx_cython.consts import (
     FORMULA_PREF,
     SPACE_PREF,
+    HANDLE_PREF,
+    HANDLE_FORWARDED,
     MODULE_PREF,
     CY_MOD
 )
@@ -864,6 +866,37 @@ class ClassInfo:
         class can then be cleared and given to another ItemSpace.
         """
         return self.name in self.visitor.capped_classes
+
+    @cached_property
+    def handle_name(self):
+        """Name of the class of the handles of a capped space, or
+        ``None``.
+
+        modelx's cap code gives a capped space class ``_c_<Space>`` a
+        class ``_h_<Space>`` beside it.  Under a cap the space returns
+        an object of it for an ItemSpace, in place of the ItemSpace,
+        whose object the next key may be given.  ``None`` for a class
+        that is not capped, or whose module has no such class
+        (:attr:`~modelx_cython.parser.ModuleVisitor.handle_classes`).
+        """
+        name = HANDLE_PREF + self.name[len(SPACE_PREF):]
+        if self.is_capped and name in self.visitor.handle_classes:
+            return name
+        return None
+
+    @cached_property
+    def forwarded_names(self):
+        """The names that a handle of the space reads from its
+        ItemSpace and that the translation knows.
+
+        The three names of modelx in
+        :data:`~modelx_cython.consts.HANDLE_FORWARDED`, then the
+        references and the parameters of the space, which are in
+        ``refs``.  Each is a public field of the compiled space class.
+        A child space is left out: no capped space has one yet.
+        """
+        return list(HANDLE_FORWARDED) + [
+            name for name in self.refs if name not in self.spaces]
 
     @cached_property
     def cells_arg_sizes(self) -> Mapping[Tuple[str], Tuple[int]]:
