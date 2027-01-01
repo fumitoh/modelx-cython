@@ -16,9 +16,9 @@ jobs:
   unit:
     # These tests neither translate nor compile a model, so they cost seconds
     # and run on the whole matrix.
-    # No Python 3.9, here or in integration: ubuntu-latest is Ubuntu 26.04,
-    # for which actions/python-versions has no 3.9 build, and lifelib, which
-    # integration installs, requires 3.10 or later.
+    # The matrix starts at Python 3.10, here and in integration: it is the
+    # oldest version that modelx-cython supports (requires-python in
+    # pyproject.toml), as it is for modelx and for lifelib.
 
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20

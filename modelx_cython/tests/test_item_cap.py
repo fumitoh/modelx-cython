@@ -4,8 +4,8 @@ modelx can generate, for each parameterized space that is not locked, the
 code of a cap on its ItemSpaces: a run sets the cap with
 ``space._mx_set_item_cap(n)``, and each thread then holds no more than
 ``n`` ItemSpaces of the space, giving the object of the oldest one to the
-next key.  The code is generated only when the ``Exporter`` is given
-``use_item_cap``.
+next key.  The code is generated only when the model is exported with
+``use_item_cap=True``, an option of ``Model.export``.
 
 modelx-cython recognises such a class by the assignment of
 ``_self._mx_cap`` in its ``__init__``, and does four things for it:
@@ -49,13 +49,13 @@ from modelx_cython.typedefs import CAP_FIELDS, HANDLE_FIELDS
 
 def export_has_item_cap():
     """Whether modelx is new enough to export the cap code"""
-    from modelx.export.exporter import Exporter
-    return "use_item_cap" in inspect.signature(Exporter.__init__).parameters
+    from modelx.core.model import Model
+    return "use_item_cap" in inspect.signature(Model.export).parameters
 
 
 pytestmark = pytest.mark.skipif(
     not export_has_item_cap(),
-    reason="the Exporter of modelx has no use_item_cap parameter")
+    reason="Model.export of modelx has no use_item_cap parameter")
 
 
 CALLS = '''\
@@ -96,7 +96,6 @@ def build_model(path):
     the model, which every space has.
     """
     import modelx as mx
-    from modelx.export.exporter import Exporter
 
     m = mx.new_model("Cap")
     m.scale = 3
@@ -119,9 +118,8 @@ def build_model(path):
     m.new_space("Flat").new_cells("one", formula="lambda: 1")
     m.new_space("L", formula="lambda x: None").new_cells(
         "val", formula="lambda: 2 * x")
-    Exporter(m, path / "Cap_nomx",
-             use_item_cap=True, locked_spaces=["L"]).export()
-    Exporter(m, path / "Plain_nomx", locked_spaces=["L"]).export()
+    m.export(path / "Cap_nomx", use_item_cap=True, locked_spaces=["L"])
+    m.export(path / "Plain_nomx", locked_spaces=["L"])
     m.close()
     (path / "sample.py").write_text(
         "from Cap_nomx import mx_model as m\n" + CALLS)

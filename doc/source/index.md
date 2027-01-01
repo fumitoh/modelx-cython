@@ -33,6 +33,7 @@ tutorial
 cli
 spec
 freethreading
+itemcap
 implementation
 releases
 ```

@@ -79,9 +79,9 @@ conda install -c conda-forge modelx-cython
 
 ## Requirements
 
-modelx-cython requires Python 3.8+.
+modelx-cython requires Python 3.10+.
 
-- modelx v0.23.0+
+- modelx v0.34.0+
 - Cython v3.2.0+
 - setuptools
 - libcst
@@ -96,6 +96,13 @@ the exported model and its compiled version can be used from several threads
 on a free-threaded build of Python (3.13t, 3.14t). modelx-cython v0.1.0 or
 later is needed to compile such an export; the compiled package declares
 itself free-threading compatible, so importing it does not re-enable the GIL.
+
+modelx v0.34.0 and later can export a model with `use_item_cap`, so that a
+script can set a cap on the ItemSpaces that a parameterized Space holds, and
+a run over many model points stays within the memory of the cap. The compiled
+model takes a cap in the same way. A modelx-cython later than v0.1.0 is needed
+to compile such an export, and it translates only packages exported by modelx
+v0.34.0 or later.
 
 ## License
 
