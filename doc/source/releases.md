@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### A model exported with the cap code is translated
+
+The development version of modelx can generate the code of a cap on the
+ItemSpaces of a parameterized space
+([fumitoh/modelx#330](https://github.com/fumitoh/modelx/pull/330)).  A run
+sets the cap with `space._mx_set_item_cap(n)`, and each thread then holds
+at most `n` ItemSpaces of the space, giving the object of the oldest one to
+the next key.  modelx does not offer the option to export this way yet:
+only its `Exporter` takes `use_item_cap`.
+
+* `mx2cy` translates and compiles a package that has the cap code, with no
+  new option.  It recognises a class that has it, declares the fields of
+  the cap, and writes `_mx_clear`, which empties the caches of one object,
+  for the caches of the compiled class.
+* The compiled model gives the values of the exported model without a cap
+  and under one, and raises the same errors.
+* The path of a request for an ItemSpace is typed.  `__call__` of a class
+  with the cap code gets C types for its local variables, and
+  `ThreadItems`, the class of `_mx_sys.py` for what one thread holds of a
+  space, is an extension class.
+* The handle that a space returns under a cap is an object of an
+  extension class.  Its methods call the cells of the ItemSpace in C, and
+  it has a property for each parameter and each reference of the space,
+  and for `_parent`, `_model` and `_name`.
+* A sample script may set a cap.
+* A package without the cap code is translated as before.
+* This version translates only packages exported by a modelx that has the
+  cap code in `_mx_sys.py`, which is the development version since
+  [fumitoh/modelx#330](https://github.com/fumitoh/modelx/pull/330).
+  `_mx_sys.pxd` declares `ThreadItems` and `thread_items`, so on a package
+  exported earlier the build stops with `Non-extern C function
+  'thread_items' declared but not defined`.  Export the package again.
+
 ### The instance of the exported methods is `_self`
 
 modelx now names the instance of the methods it exports `_self`, where it

@@ -43,10 +43,11 @@ from libcst.metadata import ParentNodeProvider, ScopeProvider, GlobalScope, Clas
 from modelx_cython.consts import (
     FORMULA_PREF,
     GLOBAL_PREF,
-    SPACE_PREF,
+    SPACE_PREF, HANDLE_PREF,
     MX_SELF,
     MX_ASSIGN_REFS,
     MX_LOCK,
+    MX_CAP,
     is_user_defined,
 )
 
@@ -257,6 +258,14 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
         cells run their formulas under the model lock.  The generated
         model class assigns the lock too, so it is listed when its module
         is parsed.
+    capped_classes : set of str
+        Names of the classes whose ``__init__`` assigns ``_self._mx_cap``:
+        the parameterized spaces that modelx exported with the cap code
+        (``use_item_cap``), whose ItemSpaces a run can cap.  A locked
+        space is never one of them.
+    handle_classes : set of str
+        Names of the top-level classes prefixed ``_h_``: the classes of
+        the handles, one beside each capped space class.
     kwarg_called_names : set of str
         Names of functions/methods called with keyword arguments
         anywhere in the module, collected after the visit by
@@ -282,6 +291,8 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
         self.generator_funcs = {}  # {class_name: set of method names containing yield}
         self.param_rebinds = {}  # {class_name: {method name: {param: [binding]}}}
         self.locked_classes = set()  # classes whose __init__ assigns _self._mx_lock
+        self.capped_classes = set()  # classes whose __init__ assigns _self._mx_cap
+        self.handle_classes = set()  # top-level classes named _h_<Space>
         self.wrapper = cst.metadata.MetadataWrapper(cst.parse_module(source))
         self.wrapper.visit(self)
         self.kwarg_called_names = self._collect_kwarg_called_names()
@@ -320,10 +331,14 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
     @m.leave(m.ClassDef())
     def collect_classes(self, original_node):
         """Record every class whose name starts with ``_c_`` in
-        ``self.classes``."""
+        ``self.classes``, and every top-level class whose name starts
+        with ``_h_`` in ``self.handle_classes``."""
         name = original_node.name.value
         if name[:len(SPACE_PREF)] == SPACE_PREF:
             self.classes.append(name)
+        elif name[:len(HANDLE_PREF)] == HANDLE_PREF and isinstance(
+                self.get_metadata(ScopeProvider, original_node), GlobalScope):
+            self.handle_classes.add(name)
 
     @m.call_if_inside(m.ClassDef())
     @m.call_if_inside(m.FunctionDef(name=cst.Name("__init__")))
@@ -332,7 +347,8 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
         """Record child spaces from ``_self.<name>`` assignments in a
         space class's ``__init__``, for names without a leading
         underscore, into ``self.spaces``; and the class into
-        ``self.locked_classes`` when it assigns ``_self._mx_lock``."""
+        ``self.locked_classes`` when it assigns ``_self._mx_lock``, or
+        into ``self.capped_classes`` when it assigns ``_self._mx_cap``."""
         if self.is_space_scope(original_node, level=2):
             # SimpleStatement in IndentedBlock in FunctionDef in IndentedBlock in ClassDef
             node = original_node
@@ -350,6 +366,10 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
 
             if target.value.value == MX_SELF and target.attr.value == MX_LOCK:
                 self.locked_classes.add(cls_name)
+                return
+
+            if target.value.value == MX_SELF and target.attr.value == MX_CAP:
+                self.capped_classes.add(cls_name)
                 return
 
             # Assuming all member assignments in __init__ to names without prefix "_" are child spaces

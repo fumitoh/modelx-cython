@@ -29,6 +29,16 @@ CY_INT_C_TYPE : type
 CY_FLOAT_T : str
     Floating-point type name (``"double"``), identical in both
     styles.
+CAP_FIELDS : tuple
+    The attributes that modelx's cap code gives a capped space class,
+    each as ``(name, C type, pure-Python type, visibility)``.  The
+    visibility is how Python code reaches the C field: ``"public"``,
+    ``"readonly"`` or ``""`` for not at all.
+HANDLE_FIELDS : tuple
+    The attributes of a handle, which modelx's cap code lists in the
+    ``__slots__`` of the class of the handles, in the same form.  The
+    type of the first, the object of the ItemSpace, is the space class,
+    and is ``None`` here.
 str_to_type : dict
     Maps the type-name strings accepted in spec files (``"bool"``,
     ``"int"``, ``"float"``, ``"str"``, ``"object"``) to the
@@ -40,7 +50,8 @@ import enum
 import numbers
 import ctypes
 
-from modelx_cython.consts import CY_MOD
+from modelx_cython.consts import (
+    CY_MOD, MX_CAP, MX_GEN, MX_IN_USE, MX_TLS, MX_ORDER, MX_ROOT, MX_KEY)
 
 CY_BOOL_T = "bint"
 CY_FLAG_T = "unsigned char"
@@ -49,6 +60,23 @@ CY_INT_T = "long long"
 CY_INT_T_P = "longlong"     # For Pure Python syntax
 CY_INT_C_TYPE = ctypes.c_longlong
 CY_FLOAT_T = "double"
+
+# The generation and the mark of an object in use are public: the handle
+# that a capped space returns is a plain Python class, which reads the one
+# and sets the other.  The cap is set through a method, which checks the
+# value, so its field can only be read.
+CAP_FIELDS = (
+    (MX_GEN, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", ""),
+    (MX_IN_USE, CY_BOOL_T, f"{CY_MOD}.{CY_BOOL_T}", "readonly"),
+    (MX_CAP, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", "readonly"),
+    (MX_TLS, "object", "object", ""),
+    (MX_ORDER, "tuple", "tuple", ""),
+)
+HANDLE_FIELDS = (
+    (MX_ROOT, None, None, "readonly"),
+    (MX_GEN, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", ""),
+    (MX_KEY, "object", "object", ""),
+)
 
 
 str_to_type = {

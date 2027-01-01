@@ -81,6 +81,16 @@ def export_has_locked_spaces():
         mx.core.model.Model.export).parameters
 
 
+def export_has_item_cap():
+    """Whether modelx is new enough to export the cap code
+
+    ``Model.export`` does not have the parameter yet: only the
+    ``Exporter`` takes ``use_item_cap``.
+    """
+    from modelx.export.exporter import Exporter
+    return "use_item_cap" in inspect.signature(Exporter.__init__).parameters
+
+
 def get_env(work_dir: pathlib.Path):
     env = os.environ.copy()
     env["PYTHONPATH"] = str(work_dir) + os.pathsep + env.get("PYTHONPATH", "")
@@ -244,6 +254,98 @@ def test_locked_spaces(sample_dir):
          "--sample", str(work_dir / "sample.py")], env=env).returncode == 0
     assert subprocess.run(
         [sys.executable, str(work_dir / "assert_cy.py")], env=env
+    ).returncode == 0
+
+
+@pytest.mark.parametrize("sample_dir", ["item_cap"], indirect=True)
+def test_item_cap(sample_dir):
+    """A model exported with the cap code compiles, and runs as exported.
+
+    ``assert_cy.py`` runs the compiled model and the exported one through
+    the same steps: without a cap and under caps, the ordering check, the
+    handles, an ItemSpace in use, a key that is a string, and eight
+    threads.  ``test_item_cap.py`` has what the translation of such a model
+    looks like.
+    """
+    if not export_has_item_cap():
+        pytest.skip("the Exporter of modelx has no use_item_cap parameter")
+
+    work_dir = sample_dir
+    env = get_env(work_dir)
+    assert subprocess.run(
+        [sys.executable, str(work_dir / "build_model.py")], env=env
+    ).returncode == 0
+
+    def mx2cy(sample, *options):
+        return subprocess.run(
+            [sys.executable, "-m", "modelx_cython",
+             str(work_dir / "ItemCap_nomx"),
+             "--spec", str(work_dir / "spec.py"),
+             "--sample", str(work_dir / sample), *options], env=env).returncode
+
+    # a sample that sets caps gives the same translation: mx2cy keeps the
+    # one before as ItemCap_nomx_cy_BAK1
+    assert mx2cy("sample_capped.py", "--translate-only") == 0
+    assert mx2cy("sample.py", "--translate-only") == 0
+    new, old = work_dir / "ItemCap_nomx_cy", work_dir / "ItemCap_nomx_cy_BAK1"
+    for name in ("_mx_classes.py", "_mx_classes.pxd",
+                 "_m_Box/_mx_classes.py", "_m_Box/_mx_classes.pxd"):
+        assert (new / name).read_text(encoding="utf-8") == (
+            old / name).read_text(encoding="utf-8"), name
+
+    top = (new / "_mx_classes.pxd").read_text(encoding="utf-8")
+    box = (new / "_m_Box" / "_mx_classes.pxd").read_text(encoding="utf-8")
+    capped = {"_c_P": top, "_c_Q": top, "_c_Empty": top, "_c_S": top,
+              "_c_Item": box}
+    for cls, pxd in capped.items():
+        decl = pxd.split("cdef class %s(" % cls)[1].split("\ncdef class ")[0]
+        assert "    cdef readonly long long _mx_cap\n" in decl, cls
+        # the class of its handles, with the object typed
+        assert ("cdef class %s:\n\n    cdef readonly %s _mx_root\n" % (
+            cls.replace("_c_", "_h_"), cls)) in pxd, cls
+    # a locked space, and one without parameters, have no cap code
+    for cls in ("_c_L", "_c_Data", "_c_Box"):
+        decl = top.split("cdef class %s(" % cls)[1].split("\ncdef class ")[0]
+        assert "_mx_cap" not in decl, cls
+        assert "cdef class %s:" % cls.replace("_c_", "_h_") not in top, cls
+
+    # compile, and run it against the exported model
+    assert mx2cy("sample.py") == 0
+    assert subprocess.run(
+        [sys.executable, str(work_dir / "assert_cy.py")], env=env
+    ).returncode == 0
+
+
+@pytest.mark.parametrize("sample_dir", ["basicterm_sc"], indirect=True)
+def test_basicterm_sc_item_cap(sample_dir):
+    """lifelib's BasicTerm_SC under caps of 1 and 10, compiled.
+
+    ``Projection`` is its one parameterized space, with a model point for
+    each ItemSpace.  Without a cap the compiled model keeps an object for
+    every model point; under a cap it reuses 1 or 10, and gives the values
+    that the exported model gives without one.
+    """
+    lifelib = pytest.importorskip("lifelib")
+    import modelx as mx
+    from modelx.export.exporter import Exporter
+
+    if not export_has_item_cap():
+        pytest.skip("the Exporter of modelx has no use_item_cap parameter")
+
+    work_dir = sample_dir
+    lifelib.create('basiclife', work_dir / 'basiclife')
+    model = mx.read_model(work_dir / 'basiclife' / 'BasicTerm_SC')
+    Exporter(model, work_dir / 'BasicTerm_SC_nomx', use_item_cap=True).export()
+    model.close()
+
+    env = get_env(work_dir)
+    assert subprocess.run(
+        [sys.executable, "-m", "modelx_cython",
+         str(work_dir / "BasicTerm_SC_nomx"),
+         "--spec", str(work_dir / "spec.py"),
+         "--sample", str(work_dir / "sample.py")], env=env).returncode == 0
+    assert subprocess.run(
+        [sys.executable, str(work_dir / "assert_cap.py")], env=env
     ).returncode == 0
 
 

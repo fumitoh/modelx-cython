@@ -1,5 +1,6 @@
 from libc.math cimport (
     pow as _mx_c_pow, floor as _mx_c_floor, isfinite as _mx_c_isfinite)
+from libc.string cimport memset as _mx_c_memset
 
 
 cdef inline double _mx_pow(double b, double e) except? -1.0:
@@ -29,6 +30,19 @@ cdef inline double _mx_pow(double b, double e) except? -1.0:
         if b == 0.0 and e < 0.0:
             raise ZeroDivisionError("0.0 cannot be raised to a negative power")
     return _mx_c_pow(b, e)
+
+
+cdef inline void _mx_clear_flags(void *flags, size_t size) noexcept nogil:
+    """Take off the ``_has_`` flags of a cells cached in a C array.
+
+    ``flags`` is the array of the flags and ``size`` its size in bytes.
+    ``_mx_clear`` of a space class that modelx exported with the cap
+    code calls it for each such cells, to make the cells calculate
+    again when the object is given to another ItemSpace.  The object
+    belongs to one thread then, so no ordering is needed, and a locked
+    space has no cap.
+    """
+    _mx_c_memset(flags, 0, size)
 
 
 cdef extern from *:
@@ -78,3 +92,23 @@ cdef class BaseSpace(BaseParent):
     cdef BaseSpace _space
     cdef dict _mx_itemspaces
     cdef public list _mx_roots
+
+
+# What one thread holds of one Space with a cap: the cap code of modelx
+# keeps one for each thread in the threading.local of the Space.  An
+# extension class, so that __call__ of a capped class, which declares its
+# variable of this type, reads the dict as a C field.
+cdef class ThreadItems:
+
+    # key -> handle, in the order of creation.  Public, as way is, for
+    # check_item_order() of _mx_sys.py, which is given a ThreadItems
+    # without a type
+    cdef public dict held
+    # The direction of the ordering check: a number for a Space with one
+    # parameter, and a list for one with several
+    cdef public object way
+
+
+# A C function for the modules of the package, so that a request for an
+# ItemSpace under a cap makes no Python call for it
+cpdef ThreadItems thread_items(object store)

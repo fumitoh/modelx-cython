@@ -71,6 +71,99 @@ def test_locked_classes():
     assert visitor.kwarg_called_names == set()
 
 
+CAPPED_SOURCE = textwrap.dedent('''\
+    from . import _mx_sys
+
+
+    class _c_P(_mx_sys.BaseSpace):
+
+        def __init__(_self, parent):
+            _self._space = _self
+            _self._parent = parent
+            _self._model = parent._model
+            _self._name = "P"
+            _self._mx_itemspaces = {}
+            _self._mx_gen = 0
+            _self._mx_in_use = False
+            _self._mx_cap = 0
+            _self._mx_tls = None
+            _self._mx_order = (0,)
+            _self._mx_roots = []
+            _self._v_val = None
+            _self._has_val = False
+
+        def _f_val(_self):
+            return _self.i
+
+        def val(_self):
+            if _self._has_val:
+                return _self._v_val
+            else:
+                _mx_val = _self._v_val = _self._f_val()
+                _self._has_val = True
+                return _mx_val
+
+        def __call__(_self, i):
+            return _h_P(_self._mx_new_item(i), i)
+
+        def _mx_clear(_self):
+            _self._mx_gen += 1
+            _self._v_val = None
+            _self._has_val = False
+
+
+    class _h_P:
+
+        __slots__ = ('_mx_root', '_mx_gen', '_mx_key')
+
+        def __init__(_self, root, key):
+            _self._mx_root = root
+            _self._mx_gen = root._mx_gen
+            _self._mx_key = key
+
+        def val(_self):
+            return _self._mx_root.val()
+
+
+    class _c_Flat(_mx_sys.BaseSpace):
+
+        def __init__(_self, parent):
+            _self._space = _self
+            _self._parent = parent
+            _self._model = parent._model
+            _self._name = "Flat"
+            _self._mx_roots = []
+    ''')
+
+
+def test_capped_classes():
+    """A class that assigns ``_self._mx_cap`` has the cap code of modelx."""
+    visitor = ModuleVisitor(module="M._mx_classes", source=CAPPED_SOURCE)
+
+    assert visitor.capped_classes == {"_c_P"}
+    assert visitor.locked_classes == set()
+    # the fields of the cap are not mistaken for child spaces
+    assert visitor.spaces == {}
+    # the class of the handles is not a space class: its methods are no
+    # cells, although one has the name of a cells.  It is recorded apart
+    assert visitor.classes == ["_c_P", "_c_Flat"]
+    assert visitor.handle_classes == {"_h_P"}
+    assert set(visitor.cells_info) == {"_c_P"}
+    assert set(visitor.cells_info["_c_P"]) == {"val", "__call__"}
+    assert visitor.formula_defs == {"_c_P": {"val"}}
+
+    # only a top-level class with the prefix is one
+    more = ModuleVisitor(
+        module="M._mx_classes", source=CAPPED_SOURCE
+        + "\n\nclass Other:\n\n    class _h_Nested:\n        pass\n")
+    assert more.handle_classes == {"_h_P"}
+
+    # a model without the cap code has none
+    plain = ModuleVisitor(module="M._mx_classes", source=SOURCE)
+    assert plain.capped_classes == set()
+    assert plain.handle_classes == set()
+
+
 # --------------------------------------------------------------------
 # Parameters a formula binds again
 
