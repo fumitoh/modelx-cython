@@ -119,31 +119,33 @@ with ThreadPoolExecutor(4) as pool:
 The cap is set before the threads start.  Each thread of the pool takes
 its blocks in rising order, so the ordering check passes, and with a cap
 of 1 four ItemSpaces exist at a time.  On a free-threaded CPython 3.14 with
-four cores, the 10,000 model points took 0.31 seconds this way, and 0.80
-seconds in a loop on one thread.
+four cores, the pool went through the 10,000 model points 2.6 times as fast
+as a loop on one thread.
 
 ## What it saves and what it costs
 
 lifelib's `BasicTerm_SC` compiled on CPython 3.13, over 2,000 model points
-with `Projection[i].pv_net_cf()` for each:
+with `Projection[i].pv_net_cf()` for each.  The release notes of modelx
+v0.34.0 have these figures beside those of the exported model:
 
 | | Time per point | Memory held at the end |
 | --- | ---: | ---: |
-| Exported without the option, no point deleted | 88 µs | 75.8 MB |
-| Exported without the option, each point deleted after use | 79 µs | 0.1 MB |
-| With the cap code and no cap, each point deleted after use | 79 µs | 0.1 MB |
-| A cap of 1 | 71 µs | 0.1 MB |
-| A cap of 10 | 71 µs | 0.5 MB |
-| A cap of 1,000 | 84 µs | 38.1 MB |
+| Exported without the option, each point deleted after use | 94 µs | |
+| Exported without the option, no point deleted | | 75.8 MB |
+| A cap of 1 | 84 µs | 0.1 MB |
+| A cap of 10 | 84 µs | 0.5 MB |
+| A cap of 1,000 | 96 µs | 38.1 MB |
 
 * The memory is the cap times the number of threads times the size of an
   ItemSpace.  So the smallest cap that the formulas need is the one to
   choose, which is 1 for a run that finishes each model point before it
   asks for the next.
+* With the cap code and no cap, a model point takes what it takes without
+  the code: 92 µs with each point deleted after use.
 * A request for arguments that the thread does not hold takes longer as
-  the cap grows: 0.6 µs at a cap of 1, 1.4 µs at 1,000 and 5.7 µs at
+  the cap grows: 0.7 µs at a cap of 1, 1.5 µs at 1,000 and 6.1 µs at
   10,000.
-* A cells that a script calls through a handle takes about 25 ns more than
+* A cells that a script calls through a handle takes about 30 ns more than
   on the object.  Inside a model point the cells call each other on the
   object, as without a cap.
 * The build is larger with the cap code, mostly by the class of the
