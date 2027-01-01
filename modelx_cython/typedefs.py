@@ -61,10 +61,11 @@ CY_INT_T_P = "longlong"     # For Pure Python syntax
 CY_INT_C_TYPE = ctypes.c_longlong
 CY_FLOAT_T = "double"
 
-# The generation and the mark of an object in use are public: the handle
-# that a capped space returns is a plain Python class, which reads the one
-# and sets the other.  The cap is set through a method, which checks the
-# value, so its field can only be read.
+# The compiled cap code reads and sets the generation and the mark of an
+# object in use as C fields, through variables that have the space class or
+# the class of the handles for their type.  So Python code cannot reach the
+# generation, and can read the mark but not set it.  The cap is set through
+# a method, which checks the value, so its field can only be read too.
 CAP_FIELDS = (
     (MX_GEN, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", ""),
     (MX_IN_USE, CY_BOOL_T, f"{CY_MOD}.{CY_BOOL_T}", "readonly"),
