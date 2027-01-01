@@ -21,6 +21,11 @@ This creates a self-contained Python package named `BasicTerm_S_nomx` in the
 current directory.  The exported package runs without modelx and is what
 `mx2cy` takes as input.
 
+Among the options of `Model.export`, `locked_spaces` exports a model that
+several threads can use ({doc}`freethreading`), and `use_item_cap` one that
+runs over many ItemSpaces in bounded memory ({doc}`itemcap`).  `mx2cy`
+compiles a package exported with either.
+
 ## Step 2: Write a sample script
 
 `mx2cy` needs to know the types of the parameters and values of the cells in

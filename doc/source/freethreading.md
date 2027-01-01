@@ -42,6 +42,9 @@ across the threads (`Projection` here): every calculation in a locked Space
 waits for the one lock.  See the documentation of `modelx.export_model`
 for the guarantees of a locked Space and their limits.
 
+The Space whose ItemSpaces are partitioned can be given a cap instead, so
+that each thread holds a bounded number of them: see {doc}`itemcap`.
+
 Then translate and compile the export with `mx2cy` as usual:
 
 ```console

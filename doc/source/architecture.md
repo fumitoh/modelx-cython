@@ -338,14 +338,17 @@ exported body as well.  The generated `setup.py` always sets the Cython
 directive `freethreading_compatible`, so that importing a compiled model
 on a free-threaded build does not re-enable the GIL.
 
+(capped-spaces)=
 ### Capped spaces
 
 modelx can give the class of a parameterized space the code of a cap on
 its ItemSpaces.  A run sets the cap with `space._mx_set_item_cap(n)`.
 Each thread then holds at most `n` ItemSpaces of the space, and a key that
 the thread does not hold is given the object of the oldest one, with its
-values cleared.  modelx generates the code only when its `Exporter` is
-given `use_item_cap`, and never for a locked space.
+values cleared.  modelx generates the code only when the model is exported
+with `use_item_cap=True`, an option of `Model.export` from modelx v0.34.0,
+and never for a locked space.  {doc}`itemcap` describes how to export,
+compile and run such a model.
 
 A class with the cap code assigns `_self._mx_cap = 0` in its `__init__`.
 {py:class}`~modelx_cython.parser.ModuleVisitor` records such classes in
