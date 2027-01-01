@@ -13,14 +13,13 @@ has no Cells, and ``L[x]`` is locked, so it gets no cap code.  ``S[name]``
 takes a string: its key is a Python object in the compiled ``__call__``,
 where the key of ``P`` is a C integer.
 
-The cap code is generated only when the ``Exporter`` is given
-``use_item_cap``, which ``Model.export`` does not have yet.
+The cap code is generated only when the model is exported with
+``use_item_cap=True``, an option of ``Model.export``.
 """
 import pathlib
 
 import numpy as np
 import modelx as mx
-from modelx.export.exporter import Exporter
 
 work_dir = pathlib.Path(__file__).parent
 
@@ -95,6 +94,5 @@ s.new_cells('after', formula='lambda: _space._parent[name + "~"].val()')
 lk = m.new_space('L', formula='lambda x: None')
 lk.new_cells('val', formula='lambda: 2 * x')
 
-Exporter(m, work_dir / 'ItemCap_nomx',
-         use_item_cap=True, locked_spaces=['L']).export()
+m.export(work_dir / 'ItemCap_nomx', use_item_cap=True, locked_spaces=['L'])
 m.close()

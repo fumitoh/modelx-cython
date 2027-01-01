@@ -84,11 +84,10 @@ def export_has_locked_spaces():
 def export_has_item_cap():
     """Whether modelx is new enough to export the cap code
 
-    ``Model.export`` does not have the parameter yet: only the
-    ``Exporter`` takes ``use_item_cap``.
+    ``Model.export`` has the option ``use_item_cap`` from modelx v0.34.0.
     """
-    from modelx.export.exporter import Exporter
-    return "use_item_cap" in inspect.signature(Exporter.__init__).parameters
+    from modelx.core.model import Model
+    return "use_item_cap" in inspect.signature(Model.export).parameters
 
 
 def get_env(work_dir: pathlib.Path):
@@ -268,7 +267,7 @@ def test_item_cap(sample_dir):
     looks like.
     """
     if not export_has_item_cap():
-        pytest.skip("the Exporter of modelx has no use_item_cap parameter")
+        pytest.skip("Model.export of modelx has no use_item_cap parameter")
 
     work_dir = sample_dir
     env = get_env(work_dir)
@@ -327,15 +326,14 @@ def test_basicterm_sc_item_cap(sample_dir):
     """
     lifelib = pytest.importorskip("lifelib")
     import modelx as mx
-    from modelx.export.exporter import Exporter
 
     if not export_has_item_cap():
-        pytest.skip("the Exporter of modelx has no use_item_cap parameter")
+        pytest.skip("Model.export of modelx has no use_item_cap parameter")
 
     work_dir = sample_dir
     lifelib.create('basiclife', work_dir / 'basiclife')
     model = mx.read_model(work_dir / 'basiclife' / 'BasicTerm_SC')
-    Exporter(model, work_dir / 'BasicTerm_SC_nomx', use_item_cap=True).export()
+    model.export(work_dir / 'BasicTerm_SC_nomx', use_item_cap=True)
     model.close()
 
     env = get_env(work_dir)
