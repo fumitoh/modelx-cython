@@ -2,15 +2,22 @@
 
 ## Unreleased
 
+This version translates the packages that modelx v0.34.0 exports, and
+compiles a model that is exported with the option that version adds,
+`use_item_cap`.  It requires modelx v0.34.0 or later and Python 3.10 or
+later: see *Requirements* at the end of this section.
+
 ### A model exported with the cap code is translated
 
-The development version of modelx can generate the code of a cap on the
-ItemSpaces of a parameterized space
-([fumitoh/modelx#330](https://github.com/fumitoh/modelx/pull/330)).  A run
-sets the cap with `space._mx_set_item_cap(n)`, and each thread then holds
-at most `n` ItemSpaces of the space, giving the object of the oldest one to
-the next key.  modelx does not offer the option to export this way yet:
-only its `Exporter` takes `use_item_cap`.
+modelx v0.34.0 can generate the code of a cap on the ItemSpaces of a
+parameterized space, when a model is exported with
+`Model.export(path, use_item_cap=True)`.  A run sets the cap with
+`space._mx_set_item_cap(n)`, and each thread then holds at most `n`
+ItemSpaces of the space, giving the object of the oldest one to the next
+key.  A run over many model points then stays within the memory of the
+cap, and no object is created and released for each model point.
+{doc}`itemcap` describes how to export, compile and run such a model, and
+what it saves and costs.
 
 * `mx2cy` translates and compiles a package that has the cap code, with no
   new option.  It recognises a class that has it, declares the fields of
@@ -29,8 +36,7 @@ only its `Exporter` takes `use_item_cap`.
 * A sample script may set a cap.
 * A package without the cap code is translated as before.
 * This version translates only packages exported by a modelx that has the
-  cap code in `_mx_sys.py`, which is the development version since
-  [fumitoh/modelx#330](https://github.com/fumitoh/modelx/pull/330).
+  cap code in `_mx_sys.py`, which is modelx v0.34.0 or later.
   `_mx_sys.pxd` declares `ThreadItems` and `thread_items`, so on a package
   exported earlier the build stops with `Non-extern C function
   'thread_items' declared but not defined`.  Export the package again.
@@ -45,9 +51,9 @@ modelx-cython follows: it looks for `_self` in the exported package, and
 the code and the declarations it generates name the instance `_self` too.
 
 * This version translates only packages exported by a modelx that has
-  the change, which is the development version after v0.33.0.  On a
-  package exported by modelx v0.33.0 or earlier, which names the instance
-  `self`, `mx2cy` stops with `KeyError: '_self'`.
+  the change, which is modelx v0.34.0 or later.  On a package exported by
+  modelx v0.33.0 or earlier, which names the instance `self`, `mx2cy`
+  stops with `KeyError: '_self'`.
 * An earlier modelx-cython cannot translate a package exported with the
   change.  Update modelx and modelx-cython together.
 * The compiled model returns the same values.
@@ -72,7 +78,7 @@ modelx refuses a parameter that starts with an underscore.
   their forms for locked spaces, from templates of its own.  Those are
   fixed here.
 * A cells cached in a dict keeps the body that modelx exports, which is
-  fixed in modelx after v0.33.0.
+  fixed in modelx v0.34.0.
 
 ### The flags of the caches take one byte
 
@@ -141,6 +147,16 @@ does for a cached cells:
   Each such parameter is logged at `INFO` level.
 
 See {doc}`architecture`.
+
+### Requirements
+
+* modelx v0.34.0 or later is required.  `mx2cy` translates only packages
+  exported by such a modelx, for the two reasons above: the instance of
+  the exported methods is named `_self`, and `_mx_sys.py` has the classes
+  that `_mx_sys.pxd` declares.  A package exported by an earlier modelx has
+  to be exported again.
+* Python 3.10 or later is required, as it is by modelx v0.34.0.  The
+  declared minimum was Python 3.8.
 
 ## v0.1.0 (5 September 2026)
 

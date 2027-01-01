@@ -12,11 +12,15 @@ keywords = [
     "actuary",
 ]
 dynamic = ["version"]
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 authors = [
   { name = "Fumito Hamamura", email = "fumito.ham@gmail.com" },
 ]
 dependencies = [
+    # modelx v0.34.0 or later is required: see doc/source/releases.md.  The
+    # bound, "modelx>=0.34.0", goes in once that version is released.  Until
+    # then the development version that CI installs from GitHub reports
+    # 0.33.0, and pip would refuse it.
     "modelx",
     "libcst",
     "Cython>=3.2",
@@ -50,8 +54,6 @@ classifiers=[
     # Specify the Python versions you support here. In particular, ensure
     # that you indicate whether you support Python 2, Python 3 or both.
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",

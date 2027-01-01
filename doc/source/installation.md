@@ -19,17 +19,21 @@ executable script.
 
 ## Requirements
 
-modelx-cython requires Python 3.8 or newer, and depends on the following
+modelx-cython requires Python 3.10 or newer, and depends on the following
 packages, which are installed automatically when you install modelx-cython
 with `pip` or `conda`:
 
-* [modelx](https://github.com/fumitoh/modelx) v0.23.0+ — for exporting
-  models to pure-Python packages.  From v0.33.0 modelx declares
+* [modelx](https://github.com/fumitoh/modelx) v0.34.0+ — for exporting
+  models to pure-Python packages.  `mx2cy` translates only packages that
+  modelx v0.34.0 or later exported, so a package exported by an earlier
+  modelx has to be exported again.  From v0.33.0 modelx declares
   `__slots__` on the exported Space classes by default; modelx-cython
   translates either style, but with modelx-cython v0.0.9 or older the
   model must be exported with `export(path, use_slots=False)`.  A model
   exported with `locked_spaces` (modelx v0.33.0+, see
-  {doc}`freethreading`) needs modelx-cython v0.1.0 or later.
+  {doc}`freethreading`) needs modelx-cython v0.1.0 or later, and one
+  exported with `use_item_cap` (modelx v0.34.0+, see {doc}`itemcap`) needs
+  a modelx-cython later than v0.1.0.
 * [Cython](https://cython.org/) v3.2.0+ — for compiling the translated
   models; the generated build script sets the `freethreading_compatible`
   directive, which older Cython versions do not know
