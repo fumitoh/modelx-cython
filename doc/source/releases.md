@@ -66,15 +66,18 @@ shapes.  The C compiler stopped with `unknown type name
 
 Every module of a translated model has the struct of each class of the
 model in its C file, and that of a class with a memoryview needs the C
-type of a memoryview.  Cython declares the type in a module that names a
-memoryview, and in a module that names none only where the last `.pxd`
-file that it loads for the module names one
+type of a memoryview.  A module that names no memoryview should get the
+type from the `.pxd` file of that class, and a bug in Cython loses it on
+the way: Cython keeps the `.pxd` files that it loads under the names by
+which they are cimported, which is `_mx_classes` for every module of a
+model, so each file replaces the one loaded before it
 ({ref}`memoryview-declaration`).  The `.pxd` file of a module that names
 no memoryview type now names one, in a model where another module has
 one.
 
 * A model without a memoryview is translated as before.
 * It needs neither parameters nor references, and not the cap code.
+* Cython 3.0.12 to 3.3.2 have the bug.
 
 ### The instance of the exported methods is `_self`
 

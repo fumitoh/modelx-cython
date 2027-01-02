@@ -161,13 +161,21 @@ whether it uses the class or not: each module cimports `_mx_sys` from the
 package, whose `__init__.pxd` cimports the classes of the model, and so on
 down.  That struct needs the C type of a memoryview.
 
-Cython declares the type in a module that names a memoryview.  In a module
-that names none it depends on the order in which Cython loads the `.pxd`
-files: in each model that was tried, such a module got the type only where
-the last `.pxd` file loaded for it names a memoryview.  The module of a
-space that has child spaces loads the file of their module last.  So a
-model with spaces three levels deep, beside a space that caches an array,
-stopped in the C compiler with `unknown type name '__Pyx_memviewslice'`.
+Cython declares the type in a module that names a memoryview.  A module
+that names none should get it from the `.pxd` file that names one, and a
+bug in Cython loses it on the way.  Cython keeps the `.pxd` files that it
+loads for a module under the names by which they are cimported, and not
+under their full names.  Each `__init__.pxd` reads `from . cimport
+_mx_classes`, so the files of all the modules of a model get the same
+name.  Each one replaces the one loaded before it, and the C declarations
+that the replaced file needs are lost.  Only the file loaded last is left,
+beside the module's own file, which Cython keeps under its full name.
+
+The module of a space that has child spaces loads the file of their module
+last.  So a model with spaces three levels deep, beside a space that
+caches an array, stopped in the C compiler with `unknown type name
+'__Pyx_memviewslice'`.  Every version of Cython that was tried does this,
+from 3.0.12 to 3.3.2.
 
 So in a model where a module names a memoryview type, the `.pxd` file of
 every module that names none gets a function that names one, which nothing
@@ -177,6 +185,10 @@ calls ({py:attr}`PXDGenerator.memview_template <modelx_cython.transformer.PXDGen
 cdef inline bint _mx_memview_decl(const double[:] x) noexcept:
     return True
 ```
+
+The module then names the type in its own file, which is not lost.  The
+function can go when every supported version of Cython keeps the files
+under their full names.
 
 (parameter-fallbacks)=
 ### Parameters typed `object` whatever was traced
