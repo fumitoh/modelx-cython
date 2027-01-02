@@ -48,6 +48,8 @@ from modelx_cython.consts import (
     MX_ASSIGN_REFS,
     MX_LOCK,
     MX_CAP,
+    MX_CLEAR,
+    MX_ASSIGN_PARAMS,
     is_user_defined,
 )
 
@@ -265,7 +267,18 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
         space is never one of them.
     handle_classes : set of str
         Names of the top-level classes prefixed ``_h_``: the classes of
-        the handles, one beside each capped space class.
+        the handles, one beside each capped space class and each class
+        of a space below a capped space.
+    clear_classes : set of str
+        Names of the space classes that define ``_mx_clear``: the capped
+        classes, and the classes of the spaces below a capped space.
+    param_assigns : dict
+        Maps the name of a space class to what its static method
+        ``_mx_assign_params`` does, as ``(params, assigns)``: the
+        parameters after the object, and a list of ``(attribute,
+        parameter)`` for each statement ``<object>.<attribute> =
+        <parameter>`` of its body.  A class whose method has any other
+        statement has no entry.
     kwarg_called_names : set of str
         Names of functions/methods called with keyword arguments
         anywhere in the module, collected after the visit by
@@ -293,6 +306,8 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
         self.locked_classes = set()  # classes whose __init__ assigns _self._mx_lock
         self.capped_classes = set()  # classes whose __init__ assigns _self._mx_cap
         self.handle_classes = set()  # top-level classes named _h_<Space>
+        self.clear_classes = set()  # space classes that define _mx_clear
+        self.param_assigns = {}  # {class_name: (params, [(attr, param)])}
         self.wrapper = cst.metadata.MetadataWrapper(cst.parse_module(source))
         self.wrapper.visit(self)
         self.kwarg_called_names = self._collect_kwarg_called_names()
@@ -332,13 +347,60 @@ class ModuleVisitor(m.MatcherDecoratableVisitor, ParentScopeAddin):
     def collect_classes(self, original_node):
         """Record every class whose name starts with ``_c_`` in
         ``self.classes``, and every top-level class whose name starts
-        with ``_h_`` in ``self.handle_classes``."""
+        with ``_h_`` in ``self.handle_classes``.  A space class that
+        defines ``_mx_clear`` goes into ``self.clear_classes``, and what
+        its ``_mx_assign_params`` assigns into ``self.param_assigns``."""
         name = original_node.name.value
         if name[:len(SPACE_PREF)] == SPACE_PREF:
             self.classes.append(name)
+            for stmt in cst.ensure_type(
+                    original_node.body, cst.IndentedBlock).body:
+                if not isinstance(stmt, cst.FunctionDef):
+                    continue
+                if stmt.name.value == MX_CLEAR:
+                    self.clear_classes.add(name)
+                elif stmt.name.value == MX_ASSIGN_PARAMS:
+                    assigns = self._param_assigns(stmt)
+                    if assigns is not None:
+                        self.param_assigns[name] = assigns
         elif name[:len(HANDLE_PREF)] == HANDLE_PREF and isinstance(
                 self.get_metadata(ScopeProvider, original_node), GlobalScope):
             self.handle_classes.add(name)
+
+    @staticmethod
+    def _param_assigns(funcdef):
+        """What ``_mx_assign_params`` assigns, or ``None``.
+
+        modelx writes the method as ``(object, *parameters)`` with one
+        statement ``<object>.<attribute> = <parameter>`` for each
+        parameter of the space.  Returned as ``(params, assigns)``:
+        the names of the parameters after the object, and ``(attribute,
+        parameter)`` for each statement.  ``None`` if the method has
+        any other statement, or another kind of parameter.
+        """
+        parameters = funcdef.params
+        if (parameters.posonly_params or parameters.kwonly_params
+                or isinstance(parameters.star_arg, cst.Param)
+                or parameters.star_kwarg is not None
+                or not parameters.params
+                or any(param.default is not None
+                       for param in parameters.params)):
+            return None
+        names = [param.name.value for param in parameters.params]
+        obj, params = names[0], names[1:]
+        assigns = []
+        for stmt in cst.ensure_type(funcdef.body, cst.IndentedBlock).body:
+            if not m.matches(stmt, m.SimpleStatementLine(body=(m.Assign(
+                    targets=(m.AssignTarget(target=m.Attribute(
+                        value=m.Name(obj), attr=m.Name())),),
+                    value=m.Name()),))):
+                return None
+            assign = stmt.body[0]
+            if assign.value.value not in params:
+                return None
+            assigns.append(
+                (assign.targets[0].target.attr.value, assign.value.value))
+        return params, assigns
 
     @m.call_if_inside(m.ClassDef())
     @m.call_if_inside(m.FunctionDef(name=cst.Name("__init__")))

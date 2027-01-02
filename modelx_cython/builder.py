@@ -46,7 +46,8 @@ from functools import cached_property
 import libcst as cst
 
 from modelx_cython.typedefs import (
-    get_type_expr, CY_BOOL_T, CY_FLOAT_T, CY_INT_T)
+    get_type_expr, CY_BOOL_T, CY_FLOAT_T, CY_INT_T,
+    HANDLE_FIELDS, BELOW_HANDLE_FIELDS)
 from modelx_cython.config import TransSpec
 from modelx_cython.tracer import RuntimeCellsInfo, MxCallTraceLogger
 from modelx_cython.parser import ModuleVisitor, LexicalCellsInfo, LexicalRefInfo
@@ -57,6 +58,10 @@ from modelx_cython.consts import (
     HANDLE_PREF,
     HANDLE_FORWARDED,
     MODULE_PREF,
+    MX_SPACE_MOD,
+    MX_ROOT,
+    MX_UP,
+    MX_SPACE,
     CY_MOD
 )
 from modelx_cython.typedefs import str_to_type, normalize_type
@@ -732,6 +737,13 @@ class ClassInfo:
     spaces : list
         Names of the child spaces assigned in the class's
         ``__init__``.
+    parent : ClassInfo
+        The class of the space that this one is a child of, or ``None``
+        for a space of the model.  Set by :func:`link_classes` once
+        every module is read; ``None`` until then.
+    children : dict
+        Maps the name of each child space to its :class:`ClassInfo`.
+        Set by :func:`link_classes` as well, and empty until then.
     params : dict
         Annotated only; never assigned.  Space parameters are stored
         in ``refs`` instead.
@@ -751,6 +763,8 @@ class ClassInfo:
     cells:  dict  # name -> CombinedCellsInfo
     refs:   dict  # name -> CombinedRefInfo
     spaces: list
+    parent: 'Optional[ClassInfo]'   # set by link_classes
+    children: dict  # name -> ClassInfo, set by link_classes
     params: dict  # name -> CombinedRefInfo
     _cells_max_args: Dict[Tuple[str], Tuple[int]]
     _max_arg_cells: Dict[Tuple[str], Dict[str, str]]  # {(arg,) : {arg: fqname}}
@@ -768,6 +782,8 @@ class ClassInfo:
         self._max_arg_cells = {}    # keep cells fqname for logging
         self.refs = {}
         self.spaces = []
+        self.parent = None
+        self.children = {}
         self._init_cells()
         self._init_spaces()
         self._init_refs()
@@ -868,35 +884,140 @@ class ClassInfo:
         return self.name in self.visitor.capped_classes
 
     @cached_property
+    def has_clear(self):
+        """Whether the class defines ``_mx_clear``
+        (:attr:`~modelx_cython.parser.ModuleVisitor.clear_classes`): a
+        capped class does, and so does the class of a space below a
+        capped space."""
+        return self.name in getattr(self.visitor, "clear_classes", ())
+
+    @cached_property
+    def param_assigns(self):
+        """What ``_mx_assign_params`` of the class assigns, or ``None``
+        (:attr:`~modelx_cython.parser.ModuleVisitor.param_assigns`)."""
+        return getattr(self.visitor, "param_assigns", {}).get(self.name)
+
+    @property
+    def cap_root(self):
+        """The capped class whose ItemSpaces an object of this class is
+        a part of, or ``None``.
+
+        The class itself if it is capped, otherwise that of the nearest
+        capped space above it.  The spaces above are known once
+        :func:`link_classes` has run: until then this is ``None`` for a
+        class that is not capped.
+        """
+        cls_info = self
+        while cls_info is not None and not cls_info.is_capped:
+            cls_info = cls_info.parent
+        return cls_info
+
+    @property
+    def is_below_capped(self):
+        """Whether the space is below a capped space.
+
+        An object of such a class is a part of an ItemSpace of the
+        capped space, at any depth, and is given to the next key with
+        it.  modelx's cap code gives the class ``_mx_clear`` as it does
+        a capped class, and a class of handles of its own.
+        """
+        return not self.is_capped and self.cap_root is not None
+
+    @property
     def handle_name(self):
-        """Name of the class of the handles of a capped space, or
-        ``None``.
+        """Name of the class of the handles of the space, or ``None``.
 
         modelx's cap code gives a capped space class ``_c_<Space>`` a
         class ``_h_<Space>`` beside it.  Under a cap the space returns
         an object of it for an ItemSpace, in place of the ItemSpace,
-        whose object the next key may be given.  ``None`` for a class
-        that is not capped, or whose module has no such class
+        whose object the next key may be given.  The class of a space
+        below a capped space has such a class too: a handle gives an
+        object of it for the child space, in place of the object of the
+        child space, which goes to the next key with its ItemSpace.
+
+        ``None`` for a class that is neither capped nor below a capped
+        space, or whose module has no such class
         (:attr:`~modelx_cython.parser.ModuleVisitor.handle_classes`).
+        A handle of a space below is made from the handle above it, so
+        the class of the space above has to have its class of handles
+        as well.
         """
         name = HANDLE_PREF + self.name[len(SPACE_PREF):]
-        if self.is_capped and name in self.visitor.handle_classes:
+        if name not in self.visitor.handle_classes:
+            return None
+        if self.is_capped:
+            return name
+        if self.parent is not None and self.parent.handle_name is not None:
             return name
         return None
 
+    @property
+    def handle_object(self):
+        """Name of the attribute of a handle for the object of its own
+        space: ``_mx_root`` for the handle of an ItemSpace, which is the
+        object of the ItemSpace, and ``_mx_space`` for the handle of a
+        space below."""
+        return MX_ROOT if self.is_capped else MX_SPACE
+
+    @property
+    def handle_fields(self):
+        """The attributes of a handle of the space, with their types.
+
+        Those of :data:`~modelx_cython.typedefs.HANDLE_FIELDS` for a
+        capped class, and of
+        :data:`~modelx_cython.typedefs.BELOW_HANDLE_FIELDS` for a class
+        below a capped space, each as ``(name, C type, pure-Python
+        type, visibility)``.  The classes of the model take the place
+        of the types that the two tables leave open:
+
+        * the object of the space itself has the space class;
+        * the object of the ItemSpace, in the handle of a space below,
+          has the capped class.  A method of the handle reads the
+          generation of that object and marks it as in use, both C
+          fields;
+        * the handle above has the class of the handles of the space
+          above.  Its generation, a C field as well, is copied when the
+          handle is made.
+
+        A class of another module is named by its full path, which the
+        ``.pxd`` file of this module then has to cimport
+        (see :attr:`ModuleInfo.cimports`).
+
+        Returns
+        -------
+        list of tuple
+            Empty for a class that has no class of handles.
+        """
+        if self.handle_name is None:
+            return []
+        if self.is_capped:
+            classes = {MX_ROOT: self.name}
+            fields = HANDLE_FIELDS
+        else:
+            classes = {
+                MX_UP: self.parent.module.fqname + "." + self.parent.handle_name,
+                MX_SPACE: self.name,
+                MX_ROOT: self.cap_root.fqname,
+            }
+            fields = BELOW_HANDLE_FIELDS
+        return [
+            (name, c_type or classes[name], py_type or classes[name], visibility)
+            for name, c_type, py_type, visibility in fields]
+
     @cached_property
     def forwarded_names(self):
-        """The names that a handle of the space reads from its
-        ItemSpace and that the translation knows.
+        """The names that a handle of the space reads from the object
+        of the space and that the translation knows.
 
         The three names of modelx in
         :data:`~modelx_cython.consts.HANDLE_FORWARDED`, then the
         references and the parameters of the space, which are in
         ``refs``.  Each is a public field of the compiled space class.
-        A child space is left out: no capped space has one yet.
+        The class of the handles gets a property for each of them that
+        the exported class does not define itself: modelx writes the
+        one for a child space, which gives a handle of the child space.
         """
-        return list(HANDLE_FORWARDED) + [
-            name for name in self.refs if name not in self.spaces]
+        return list(HANDLE_FORWARDED) + list(self.refs)
 
     @cached_property
     def cells_arg_sizes(self) -> Mapping[Tuple[str], Tuple[int]]:
@@ -1005,13 +1126,21 @@ class ModuleInfo:
 
         Collects, in first-seen order without duplicates, the module
         part of every ref's absolute (non-relative) declared class
-        path.
+        path, and of the classes of other modules that the handles of a
+        space below a capped space have for the types of their
+        attributes (see :attr:`ClassInfo.handle_fields`).
         """
         result = []
         for cls in self.classes.values():
             for r in cls.refs.values():
                 if r.decl_type_expr and not r.is_relative:
                     mod = ".".join(r.decl_type_expr.split(".")[:-1])
+                    if mod not in result:
+                        result.append(mod)
+        for cls in self.classes.values():
+            for _, c_type, _, _ in cls.handle_fields:
+                if "." in c_type:
+                    mod = c_type.rsplit(".", 1)[0]
                     if mod not in result:
                         result.append(mod)
         return result
@@ -1030,3 +1159,39 @@ class ModuleInfo:
         return result
 
 
+
+
+
+def link_classes(module_infos):
+    """Give each space class the class of the space above it, and the
+    classes of its child spaces.
+
+    modelx exports the classes of the child spaces of a space into a
+    package named after it: those of ``<Space>`` of the module
+    ``<path>._mx_classes`` are in ``<path>._m_<Space>._mx_classes``.  So
+    the class above a class follows from the name of its module, and is
+    looked up here once every module is read.  A class of a space of
+    the model has none.
+
+    Parameters
+    ----------
+    module_infos : dict
+        Maps the fully-qualified name of each module to its
+        :class:`ModuleInfo`.
+    """
+    for fqname, module_info in module_infos.items():
+        parts = fqname.split(".")
+        if (len(parts) < 3 or parts[-1] != MX_SPACE_MOD
+                or parts[-2][: len(MODULE_PREF)] != MODULE_PREF):
+            continue
+        above = module_infos.get(".".join(parts[:-2] + [MX_SPACE_MOD]))
+        if above is None:
+            continue
+        parent = above.classes.get(SPACE_PREF + parts[-2][len(MODULE_PREF):])
+        if parent is None:
+            continue
+        for cls_info in module_info.classes.values():
+            cls_info.parent = parent
+            name = cls_info.name[len(SPACE_PREF):]
+            if name in parent.spaces:
+                parent.children[name] = cls_info

@@ -11,6 +11,11 @@ The steps use only what a script has in both models: the Cells, the
 parameters and the References of an ItemSpace, the five members that every
 Space has for the cap, and the two errors.  What a thread holds is told
 from which of the handles it kept still answer.
+
+``T[i]`` is a tree.  Its child Spaces go to the next key with each of its
+ItemSpaces, and under a cap a child Space that is read from a handle is a
+handle as well: the steps on it read every Space of the tree through
+handles, keep them, and use them after their ItemSpace is discarded.
 """
 import copy
 import importlib
@@ -337,6 +342,176 @@ def scenario(package):
         step('threads under %d' % cap, lambda: [
             results, mine.val(), P[1000] is mine])
 
+    # -- a tree: the child Spaces of an ItemSpace go to the next key with
+    # it, and a child Space that is read from a handle is a handle too
+    T = model.T
+
+    def tree_values(t):
+        """Each Cells of each Space of the tree, cached in each way."""
+        a, b, c = t.A, t.A.B, t.C
+        return [
+            t.i, t.val(), t.total(), a.i, a.val(),
+            [a.rate(u) for u in range(6)], [a.count(u) for u in range(6)],
+            a.label(), [float(x) for x in a.curve()], a.tag('a'), a.tag('b'),
+            a.raw(4), a.idle(), a.up(), b.i, b.val(),
+            [b.up(u) for u in range(4)], c.i, [c.at(u) for u in range(5)],
+            c.tag('x'), t.E.i, list(t.E._cells)]
+
+    def fresh_tree(cap=None, order=True):
+        T._mx_clear_items()
+        T._mx_set_item_cap(cap)
+        T._mx_set_item_order(order)
+        del model.log[:]
+
+    fresh_tree()
+    step('tree, no cap, values', lambda: [
+        tree_values(T[key]) for key in range(4)])
+    step('tree, no cap, the objects', lambda: [
+        type(x).__name__ for x in (T[1], T[1].A, T[1].A.B, T[1].C, T[1].E)
+    ] + [T[1].A is T[1].A, T[1].A._parent is T[1],
+         T[1].A.B._parent is T[1].A])
+    step('tree, no cap, calculated once', lambda: sorted(model.log))
+    for cap in (1, 3, 50):
+        fresh_tree(cap)
+        step('tree, cap %d, values' % cap, lambda: [
+            tree_values(T[key]) for key in range(10)])
+        step('tree, cap %d, calculated once' % cap, lambda: sorted(model.log))
+
+    # an object that is given to another key keeps nothing of the first,
+    # in any Space of its tree
+    fresh_tree(1, order=False)
+    step('tree, reuse both ways', lambda: [
+        tree_values(T[key]) for key in (5, 2, 5, 9, 2)])
+    step('tree, a Cells of one key only', lambda: [
+        T[7].A.tag('x'), T[7].A.rate(7), T[7].A.count(9), T[7].A.idle(),
+        T[7].C.tag('y'), T[7].C.at(9), T[7].A.B.up(5),
+        T[3].A.tag('z'), T[3].A.rate(1), T[3].A.count(2), T[3].A.label(),
+        T[3].C.tag('w'), T[3].C.at(1), T[3].A.B.up(8), T[7].A.B.up(8),
+        T[7].A.rate(1), T[7].C.at(1), T[3].A.rate(7), T[3].C.at(9)])
+
+    # the handle of a child Space
+    fresh_tree(1)
+    h = T[4]
+    a, b, c, e = h.A, h.A.B, h.C, h.E
+    step('child handle, what it gives', lambda: [
+        [type(x).__name__ for x in (h, a, b, c, e)],
+        h.A is a, type(h.A) is type(a), a._parent is h,
+        b._parent._parent is h, a._space is a, b._space is b,
+        a.i, b.i, c.i, e.i, a._name, b._name, c._name, e._name,
+        a._model is model, a.log is model.log, a.np is not None,
+        sorted(a._cells), a._cells['val'](), a._cells['rate'](2),
+        a._cells['val'].__self__ is a, a.val(), a.rate(t=3), b.up(2),
+        c.at(3), c.tag('q'), list(e._cells),
+        hasattr(a, 'nosuch'), getattr(a, 'nosuch', 5),
+        # a Reference to a Space of the same ItemSpace is the object
+        type(c.a).__name__, c.a.val()])
+    step('child handle, no such attribute', lambda: a.nosuch)
+    step('child handle, wrong arguments', lambda: [
+        outcome(lambda: a.val(1)), outcome(lambda: a.rate())])
+    step('child handle, not an ItemSpace', lambda: [
+        callable(a), outcome(lambda: a[5]), outcome(lambda: a(5)),
+        outcome(lambda: a.__getitem__), hasattr(a, '__dict__')])
+    step('child handle, no assignment', lambda: [
+        outcome(lambda: setattr(a, name, 1))
+        for name in ('i', 'np', 'another', 'val', 'B', '_parent', '_space')])
+    twin = copy.copy(a)
+    step('child handle, a copy', lambda: [
+        twin is a, type(twin) is type(a), twin.val(), twin.i,
+        twin._parent is h])
+    T[5]
+    step('child handle, discarded', lambda: [
+        outcome(call) for call in (
+            a.val, lambda: a.rate(1), lambda: a.raw(1), lambda: a.i,
+            lambda: a.np, lambda: a._name, lambda: a._space,
+            lambda: a._parent, lambda: a._cells, lambda: a.B,
+            lambda: hasattr(a, 'i'), lambda: getattr(a, 'i', 0),
+            lambda: hasattr(a, 'val'), b.val, lambda: b.up(1),
+            lambda: b._parent, lambda: c.at(1), lambda: c.a, lambda: e.i,
+            twin.val, lambda: h.A, lambda: h.C, lambda: h.E)])
+    step('child handle, the next one works', lambda: [
+        T[5].A.i, T[5].A.val(), T[5].A.B.val(), T[5].C.at(2)])
+
+    # a Cells of a child Space that is called through its handle marks the
+    # ItemSpace as in use
+    fresh_tree(1)
+    step('tree, in use by the cap', lambda: [
+        outcome(T[1].A.next_val), T[1].A.val(), outcome(T[1].A.next_val),
+        T[2].A.val(), model.log[:]])
+    fresh_tree(2)
+    step('tree, the mark', lambda: [
+        T[1].A.marked(), T[1].A.up(), T[1].A.marked(),
+        outcome(T[1].A.fails), T[1].A.marked(), T[1].A.next_val(),
+        T[1].A.val(), T[2].A.val(), T[2].A.B.val()])
+
+    # _mx_clear_items() discards the trees that the thread holds
+    fresh_tree(3)
+    kept = [T[key].A for key in (1, 2, 3)]
+    step('tree, clear', lambda: [
+        [k.val() for k in kept], T._mx_clear_items(),
+        [outcome(k.val) for k in kept], [outcome(lambda: k.B) for k in kept],
+        T[3].A.val(), T[1].A.val(), outcome(lambda: T[2].A.val()),
+        model.log[:]])
+
+    # a capped Space in a module of its own with a child Space, and the
+    # child Space of a locked Space, which has no cap code
+    item._mx_clear_items()
+    item._mx_set_item_cap(1)
+    step('Item.Part', lambda: [
+        type(item[6].Part).__name__, item[6].Part.val(), item[8].Part.val(),
+        item[8].Part.n, outcome(lambda: item[6]),
+        item[8].Part._parent is item[8], item[8].Part._name])
+    step('L.M', lambda: [
+        type(locked[3].M).__name__, locked[3].M.val(),
+        locked[3].M is locked[3].M, locked[3].M._parent is locked[3]])
+
+    # random steps with every child handle kept
+    for cap in (1, 2, 4):
+        fresh_tree(cap, order=False)
+        rng = random.Random(100 + cap)
+        handles, trace = [], []
+        for _ in range(800):
+            kind = rng.random()
+            if kind < 0.6:
+                key = rng.randrange(8)
+                t = T[key]
+                a = t.A
+                handles.append((key, a, a.B, t.C))
+                trace.append((a.i, a.val(), a.rate(key % 4), a.tag('k'),
+                              a.B.val(), t.C.at(2)))
+            elif kind < 0.64:
+                T._mx_clear_items()
+                trace.append('cleared')
+            elif handles:
+                key, a, b, c = rng.choice(handles[-3 * cap:])
+                got = outcome(lambda: (a.i, a.val(), b.up(1), c.tag('t')))
+                trace.append(got if isinstance(got, str) else (key, got))
+        step('tree, random steps under %d' % cap, lambda: trace)
+
+    # threads: each has its own trees, and the handles of their child Spaces
+    def tree_chunk(k):
+        total, kept = 0.0, []
+        for i in range(k * CHUNK, (k + 1) * CHUNK):
+            t = T[i]
+            a = t.A
+            kept.append(a)
+            total += t.total() + a.rate(3) + a.B.up(2) + t.C.at(1)
+            total += a.next_val() + len(a.tag('t')) + len(t.C.tag('t'))
+        answers = [not isinstance(outcome(a.val), str) for a in kept]
+        return total, answers
+
+    for cap in (2, 3):
+        fresh_tree(cap)
+        mine = T[1000].A
+        with ThreadPoolExecutor(N_THREADS) as pool:
+            futures = [pool.submit(tree_chunk, k)
+                       for k in range(N_POINTS // CHUNK)]
+            results = [future.result(timeout=120) for future in futures]
+        step('tree, threads under %d' % cap, lambda: [
+            results, mine.val(), T[1000].A.B.val()])
+    fresh_tree()
+    step('tree, cap taken off', lambda: [
+        type(T[1].A).__name__, T[1].A.val(), T[1].A is T[1].A])
+
     # -- a cap that is taken off: the ItemSpace itself again
     fresh()
     step('cap taken off', lambda: [
@@ -390,6 +565,28 @@ if __name__ == "__main__":
         outcomes['S, in use'][0] == (
             "ItemInUseError: S['x'] would be discarded to make room for "
             "S['x~'] while it is being calculated: the cap is 1"),
+        # the tree: objects without a cap, and a handle for every Space of
+        # it under one
+        outcomes['tree, no cap, the objects'] == [
+            '_c_T', '_c_A', '_c_B', '_c_C', '_c_E', True, True, True],
+        outcomes['child handle, what it gives'][0] == [
+            '_h_T', '_h_A', '_h_B', '_h_C', '_h_E'],
+        outcomes['child handle, what it gives'][1:6] == [
+            False, True, True, True, True],
+        outcomes['child handle, what it gives'][-2:] == ['_c_A', 5],
+        # whatever a child handle is asked once its ItemSpace is
+        # discarded, but for a method of its own class, which is found
+        set(outcomes['child handle, discarded']) == {
+            'ItemDiscardedError: T[4] is discarded: it was obtained before '
+            'the cap or _mx_clear_items() discarded it, and can no longer '
+            'be used', True},
+        outcomes['child handle, discarded'].count(True) == 1,
+        outcomes['tree, in use by the cap'][0] == (
+            'ItemInUseError: T[1] would be discarded to make room for T[2] '
+            'while it is being calculated: the cap is 1'),
+        outcomes['tree, the mark'][:3] == [True, 8, True],
+        outcomes['Item.Part'][:3] == ['_h_Part', 12, 16],
+        outcomes['L.M'][0] == '_c_M',
     ]
     if not all(checks):
         ok = False
@@ -438,6 +635,31 @@ if __name__ == "__main__":
         ]
         if not is_compiled:
             root._mx_in_use = False     # the exported model took the mark
+        space._mx_clear_items()
+        space._mx_set_item_cap(None)
+    # the handle of a child Space is an object of an extension class as
+    # well.  A script reads the object of its Space and that of the
+    # ItemSpace, and sets neither; the handle above and the generation are
+    # for the compiled code only
+    for package, is_compiled in ((ItemCap_nomx, False), (ItemCap_nomx_cy, True)):
+        space = package.ItemCap.T
+        space._mx_clear_items()
+        space._mx_set_item_cap(1)
+        handle = space[1]
+        child, below = handle.A, handle.A.B
+        compiled += [
+            type(child).__name__ == '_h_A', type(below).__name__ == '_h_B',
+            not hasattr(child, '__dict__'),
+            type(child._mx_space).__name__ == '_c_A',
+            type(below._mx_space).__name__ == '_c_B',
+            child._mx_root is handle._mx_root,
+            below._mx_root is handle._mx_root,
+            child._mx_space is handle._mx_root.A, child.val() == 2,
+            refused(lambda: child._mx_gen) is is_compiled,
+            refused(lambda: child._mx_up) is is_compiled,
+            refused(lambda: setattr(below, '_mx_space', None)) is is_compiled,
+            refused(lambda: setattr(below, '_mx_root', None)) is is_compiled,
+        ]
         space._mx_clear_items()
         space._mx_set_item_cap(None)
     if not all(compiled):
