@@ -19,3 +19,19 @@ m.Box.Item[4].val()
 m.Empty[1]
 m.S['a'].val(); m.S['a'].after(); m.S['b'].val()
 m.L[3].val()
+
+# the tree: through the ItemSpace, which is a handle under a cap, and so
+# are its child Spaces then
+for i in range(1, 5):
+    t = m.T[i]
+    t.val(); t.total()
+    a = t.A
+    a.val(); a.label(); a.curve(); a.tag("a"); a.raw(3); a.up(); a.marked()
+    for u in range(5):
+        a.rate(u); a.count(u)
+    a.B.val(); a.B.up(2)
+    t.C.at(2); t.C.tag("a")
+    t.E
+m.T[1].A.next_val()
+m.Box.Item[4].Part.val()
+m.L[3].M.val()

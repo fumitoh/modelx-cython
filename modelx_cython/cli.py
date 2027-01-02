@@ -44,7 +44,7 @@ from typing import IO, TYPE_CHECKING, Sequence, Optional, Tuple
 from modelx_cython.consts import MX_MODEL_MOD, MX_SPACE_MOD, MX_SYS_MOD
 from modelx_cython.config import TransSpec
 from modelx_cython.tracer import trace_calls, MxCallTraceLogger, MxCodeFilter
-from modelx_cython.builder import ModuleInfo
+from modelx_cython.builder import ModuleInfo, link_classes
 from modelx_cython.parser import ModuleVisitor
 from modelx_cython.transformer import ModuleTransformer, PXDGenerator
 from modelx_cython.usage import (
@@ -326,6 +326,10 @@ def main_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> 
             units.append(_TransUnit(
                 m, source, visitor, module_info,
                 abs_src_path, rel_src_path, abs_pxd_path, abs_init_path))
+
+        # Each space class is given the class of the space above it: a
+        # class below a capped space is told from the capped class above.
+        link_classes({u.module_info.fqname: u.module_info for u in units})
 
         # Phase 2: classify cross-module usage of array-returning cells
         # so that get_rettype_expr can fall back to object where needed.

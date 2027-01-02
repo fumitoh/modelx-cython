@@ -39,6 +39,12 @@ HANDLE_FIELDS : tuple
     ``__slots__`` of the class of the handles, in the same form.  The
     type of the first, the object of the ItemSpace, is the space class,
     and is ``None`` here.
+BELOW_HANDLE_FIELDS : tuple
+    The attributes of a handle of a space below a capped space, in the
+    same form.  The types of the first three are classes of the model
+    and are ``None`` here: the class of the handles of the space above,
+    the space class itself, and the capped class
+    (see :attr:`~modelx_cython.builder.ClassInfo.handle_fields`).
 str_to_type : dict
     Maps the type-name strings accepted in spec files (``"bool"``,
     ``"int"``, ``"float"``, ``"str"``, ``"object"``) to the
@@ -51,7 +57,8 @@ import numbers
 import ctypes
 
 from modelx_cython.consts import (
-    CY_MOD, MX_CAP, MX_GEN, MX_IN_USE, MX_TLS, MX_ORDER, MX_ROOT, MX_KEY)
+    CY_MOD, MX_CAP, MX_GEN, MX_IN_USE, MX_TLS, MX_ORDER, MX_ROOT, MX_KEY,
+    MX_UP, MX_SPACE)
 
 CY_BOOL_T = "bint"
 CY_FLAG_T = "unsigned char"
@@ -77,6 +84,16 @@ HANDLE_FIELDS = (
     (MX_ROOT, None, None, "readonly"),
     (MX_GEN, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", ""),
     (MX_KEY, "object", "object", ""),
+)
+# A handle of a space below a capped space is made from the handle it is
+# read from, whose generation it copies.  That field is not reached from
+# Python, so the class of the handle above has to be the type of the
+# variable it is read through.
+BELOW_HANDLE_FIELDS = (
+    (MX_UP, None, None, ""),
+    (MX_SPACE, None, None, "readonly"),
+    (MX_ROOT, None, None, "readonly"),
+    (MX_GEN, CY_INT_T, f"{CY_MOD}.{CY_INT_T_P}", ""),
 )
 
 

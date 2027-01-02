@@ -263,8 +263,10 @@ def test_item_cap(sample_dir):
     ``assert_cy.py`` runs the compiled model and the exported one through
     the same steps: without a cap and under caps, the ordering check, the
     handles, an ItemSpace in use, a key that is a string, and eight
-    threads.  ``test_item_cap.py`` has what the translation of such a model
-    looks like.
+    threads.  ``T[i]`` of the model has child Spaces, two levels deep and
+    one of them locked: the steps on it read every Space of the tree
+    through handles.  ``test_item_cap.py`` has what the translation of
+    such a model looks like.
     """
     if not export_has_item_cap():
         pytest.skip("Model.export of modelx has no use_item_cap parameter")
@@ -287,15 +289,23 @@ def test_item_cap(sample_dir):
     assert mx2cy("sample_capped.py", "--translate-only") == 0
     assert mx2cy("sample.py", "--translate-only") == 0
     new, old = work_dir / "ItemCap_nomx_cy", work_dir / "ItemCap_nomx_cy_BAK1"
-    for name in ("_mx_classes.py", "_mx_classes.pxd",
-                 "_m_Box/_mx_classes.py", "_m_Box/_mx_classes.pxd"):
-        assert (new / name).read_text(encoding="utf-8") == (
-            old / name).read_text(encoding="utf-8"), name
+    modules = ("", "_m_Box/", "_m_Box/_m_Item/", "_m_L/", "_m_T/",
+               "_m_T/_m_A/")
+    assert sorted(
+        path.parent.relative_to(new).as_posix().rstrip(".") + "/"
+        for path in new.rglob("_mx_classes.py")) == sorted(
+        module or "/" for module in modules)
+    for module in modules:
+        for name in ("_mx_classes.py", "_mx_classes.pxd"):
+            assert (new / (module + name)).read_text(encoding="utf-8") == (
+                old / (module + name)).read_text(encoding="utf-8"), name
 
-    top = (new / "_mx_classes.pxd").read_text(encoding="utf-8")
-    box = (new / "_m_Box" / "_mx_classes.pxd").read_text(encoding="utf-8")
+    def pxd_of(module):
+        return (new / module / "_mx_classes.pxd").read_text(encoding="utf-8")
+
+    top, box = pxd_of(""), pxd_of("_m_Box")
     capped = {"_c_P": top, "_c_Q": top, "_c_Empty": top, "_c_S": top,
-              "_c_Item": box}
+              "_c_T": top, "_c_Item": box}
     for cls, pxd in capped.items():
         decl = pxd.split("cdef class %s(" % cls)[1].split("\ncdef class ")[0]
         assert "    cdef readonly long long _mx_cap\n" in decl, cls
@@ -307,6 +317,30 @@ def test_item_cap(sample_dir):
         decl = top.split("cdef class %s(" % cls)[1].split("\ncdef class ")[0]
         assert "_mx_cap" not in decl, cls
         assert "cdef class %s:" % cls.replace("_c_", "_h_") not in top, cls
+
+    # a space below a capped space has no cap of its own.  It is cleared
+    # with its ItemSpace by a C method, and has a class of handles, whose
+    # fields have the classes above for their types
+    below = {"_c_A": ("_m_T", "._mx_classes._h_T", "._mx_classes._c_T"),
+             "_c_C": ("_m_T", "._mx_classes._h_T", "._mx_classes._c_T"),
+             "_c_E": ("_m_T", "._mx_classes._h_T", "._mx_classes._c_T"),
+             "_c_B": ("_m_T/_m_A", "._m_T._mx_classes._h_A",
+                      "._mx_classes._c_T"),
+             "_c_Part": ("_m_Box/_m_Item", "._m_Box._mx_classes._h_Item",
+                         "._m_Box._mx_classes._c_Item")}
+    for cls, (module, up, root) in below.items():
+        pxd = pxd_of(module)
+        decl = pxd.split("cdef class %s(" % cls)[1].split("\ncdef class ")[0]
+        assert "_mx_cap" not in decl and "_mx_gen" not in decl, cls
+        assert "    cpdef _mx_clear(%s _self)\n" % cls in decl, cls
+        assert ("cdef class %s:\n\n"
+                "    cdef ItemCap_nomx_cy%s _mx_up\n"
+                "    cdef readonly %s _mx_space\n"
+                "    cdef readonly ItemCap_nomx_cy%s _mx_root\n"
+                "    cdef long long _mx_gen\n" % (
+                    cls.replace("_c_", "_h_"), up, cls, root)) in pxd, cls
+    # the child space of a locked space is as it is without the cap code
+    assert "_mx_clear" not in pxd_of("_m_L") and "_h_" not in pxd_of("_m_L")
 
     # compile, and run it against the exported model
     assert mx2cy("sample.py") == 0

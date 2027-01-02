@@ -89,6 +89,11 @@ MX_CLEAR : str
     ``"_mx_clear"``.  Method of a capped space class that empties the
     values of the cells of one object, so that the object can be given
     to another ItemSpace.
+MX_ASSIGN_PARAMS : str
+    ``"_mx_assign_params"``.  Static method of a parameterized space
+    class that assigns the arguments of an ItemSpace to one object of
+    its tree.  The capped ``__call__`` calls it for each object that
+    it gives to another key.
 MX_ITEMSPACES : str
     ``"_mx_itemspaces"``.  Attribute holding the ItemSpaces of a
     parameterized space that has no cap.
@@ -123,6 +128,12 @@ MX_CLEAR_ITEMS : str
 MX_STALE : str
     ``"_mx_stale"``.  Method of a handle that makes the error for an
     ItemSpace that was discarded.
+MX_UP, MX_SPACE : str
+    ``"_mx_up"`` and ``"_mx_space"``.  Attributes of a handle of a
+    space below a capped space, which modelx generates for each child
+    space of an ItemSpace, at any depth: the handle it was read from,
+    and the object of its own space.  Such a handle has ``_mx_root``
+    and ``_mx_gen`` as well, taken from the handle it was read from.
 MX_MEMVIEW_DECL : str
     ``"_mx_memview_decl"``.  Function that the ``.pxd`` file of a module
     declares to name a memoryview type, in a model where a class of
@@ -174,6 +185,7 @@ MX_IN_USE = GLOBAL_PREF + "in_use"
 MX_TLS = GLOBAL_PREF + "tls"
 MX_ORDER = GLOBAL_PREF + "order"
 MX_CLEAR = GLOBAL_PREF + "clear"
+MX_ASSIGN_PARAMS = GLOBAL_PREF + "assign_params"
 MX_ITEMSPACES = GLOBAL_PREF + "itemspaces"
 MX_THREAD_ITEMS = "items"
 MX_HELD = "held"
@@ -186,6 +198,8 @@ MX_LAST = GLOBAL_PREF + "last"
 MX_HANDLE = GLOBAL_PREF + "handle"
 MX_CLEAR_ITEMS = GLOBAL_PREF + "clear_items"
 MX_STALE = GLOBAL_PREF + "stale"
+MX_UP = GLOBAL_PREF + "up"
+MX_SPACE = GLOBAL_PREF + "space"
 MX_MEMVIEW_DECL = GLOBAL_PREF + "memview_decl"
 HANDLE_FORWARDED = ("_parent", "_model", "_name")
 MX_POW = GLOBAL_PREF + "pow"

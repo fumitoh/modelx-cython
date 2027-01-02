@@ -13,6 +13,13 @@ has no Cells, and ``L[x]`` is locked, so it gets no cap code.  ``S[name]``
 takes a string: its key is a Python object in the compiled ``__call__``,
 where the key of ``P`` is a C integer.
 
+``T[i]`` is a tree: it has the child Spaces ``A``, ``C`` and ``E``, and
+``B`` below ``A``.  They are a part of each ItemSpace of ``T``, and go to
+the next ``i`` with it.  ``A`` has a Cells cached in each way again, ``C``
+is locked, and ``E`` has no Cells.  Under a cap a child Space that is read
+from a handle is a handle too.  ``Box.Item[n]`` has the child Space
+``Part``, and ``L[x]``, which has no cap code, the child Space ``M``.
+
 The cap code is generated only when the model is exported with
 ``use_item_cap=True``, an option of ``Model.export``.
 """
@@ -83,6 +90,7 @@ q.new_cells('far', formula='lambda: _space._parent[a + 1, b].val()')
 box = m.new_space('Box')
 item = box.new_space('Item', formula='lambda n: None')
 item.new_cells('val', formula='lambda: n + 1')
+item.new_space('Part').new_cells('val', formula='lambda: 2 * n')
 
 m.new_space('Empty', formula='lambda n: None')
 
@@ -93,6 +101,47 @@ s.new_cells('after', formula='lambda: _space._parent[name + "~"].val()')
 
 lk = m.new_space('L', formula='lambda x: None')
 lk.new_cells('val', formula='lambda: 2 * x')
+lk.new_space('M').new_cells('val', formula='lambda: 3 * x')
 
-m.export(work_dir / 'ItemCap_nomx', use_item_cap=True, locked_spaces=['L'])
+# a tree
+t = m.new_space('T', formula='lambda i: None')
+t.new_cells('val', formula='lambda: log.append(("T.val", i)) or 7 * i')
+t.new_cells('total', formula=(
+    'lambda: val() + A.val() + A.rate(2) + A.B.up(1) + C.at(3)'))
+
+a = t.new_space('A')
+a.np = np
+# a C integer, C arrays of doubles and of integers, a str, an array, a dict
+# and no cache
+a.new_cells('val', formula='lambda: log.append(("A.val", i)) or i + 1')
+a.new_cells('rate', formula='lambda t: 0.5 * i * t')
+a.new_cells('count', formula='lambda t: i + 10 * t')
+a.new_cells('label', formula='lambda: "<%d>" % i')
+a.new_cells('curve', formula='lambda: np.array([1.5 * i * t for t in range(3)])')
+a.new_cells('tag', formula='lambda name: name + str(i)')
+a.new_cells('raw', formula='lambda t: i * t')
+a.raw.is_cached = False
+a.new_cells('idle', formula='lambda: 5 * i')
+# formulas that go up the tree: to the ItemSpace, and to T itself for the
+# next i, whose child Space is then read from a handle
+a.new_cells('up', formula='lambda: _space._parent.val() + 1')
+a.new_cells('next_val', formula=(
+    'lambda: _space._parent._parent[i + 1].A.val()'))
+a.new_cells('marked', formula='lambda: _space._parent._mx_in_use')
+a.marked.is_cached = False
+a.new_cells('fails', formula='lambda: 1 // (i - i)')
+
+b = a.new_space('B')
+b.new_cells('val', formula='lambda: 1000 * i')
+b.new_cells('up', formula='lambda t: _space._parent.rate(t) + 0.25')
+
+c = t.new_space('C')
+c.a = a
+c.new_cells('at', formula='lambda t: a.val() * t')
+c.new_cells('tag', formula='lambda name: name + "/" + str(i)')
+
+t.new_space('E')
+
+m.export(work_dir / 'ItemCap_nomx', use_item_cap=True,
+         locked_spaces=['L', 'T.C'])
 m.close()
