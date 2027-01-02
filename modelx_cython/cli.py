@@ -356,14 +356,21 @@ def main_handler(args: argparse.Namespace, stdout: IO[str], stderr: IO[str]) -> 
         demote_rebound_params(module_infos, resolver, cells_kinds, ref_kinds)
 
         # Phase 3: transform and write out
-        for u in units:
+        # A module that names no memoryview type has to name one where
+        # another module of the model does: see
+        # PXDGenerator.memview_template.
+        pxds = [PXDGenerator(u.module_info) for u in units]
+        if any(pxd.names_memoryview for pxd in pxds):
+            for pxd in pxds:
+                pxd.declare_memview = True
+
+        for u, pxd in zip(units, pxds):
             trans = ModuleTransformer(
                 u.source, u.module_info,
                 resolver=resolver,
                 cells_kinds=cells_kinds,
                 ref_kinds=ref_kinds,
             )
-            pxd = PXDGenerator(u.module_info)
 
             u.abs_src_path.write_text(trans.transformed.code, encoding="utf-8")
             u.abs_pxd_path.write_text(pxd.code, encoding="utf-8")
