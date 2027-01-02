@@ -77,7 +77,8 @@ one.
 
 * A model without a memoryview is translated as before.
 * It needs neither parameters nor references, and not the cap code.
-* Cython 3.0.12 to 3.3.2 have the bug.
+* Cython 3.0.12 to 3.3.2 have the bug
+  ([cython/cython#8330](https://github.com/cython/cython/issues/8330)).
 
 ### The instance of the exported methods is `_self`
 

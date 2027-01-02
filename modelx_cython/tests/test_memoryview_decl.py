@@ -9,7 +9,8 @@ and that struct needs the C type of a memoryview, ``__Pyx_memviewslice``.
 
 Cython declares the type in a module that names a memoryview itself.  A
 module that names none should get it from the ``.pxd`` file that names
-one, and a bug in Cython loses it on the way (seen in 3.0.12 to 3.3.2).
+one, and a bug in Cython loses it on the way (seen in 3.0.12 to 3.3.2,
+reported as https://github.com/cython/cython/issues/8330).
 Cython keeps the ``.pxd`` files that it loads under the names by which
 they are cimported, not under their full names, and ``from . cimport
 _mx_classes`` in each ``__init__.pxd`` gives the files of all the modules
