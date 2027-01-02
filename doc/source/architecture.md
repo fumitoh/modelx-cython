@@ -188,7 +188,8 @@ cdef inline bint _mx_memview_decl(const double[:] x) noexcept:
 
 The module then names the type in its own file, which is not lost.  The
 function can go when every supported version of Cython keeps the files
-under their full names.
+under their full names.  The bug is reported as
+[cython/cython#8330](https://github.com/cython/cython/issues/8330).
 
 (parameter-fallbacks)=
 ### Parameters typed `object` whatever was traced

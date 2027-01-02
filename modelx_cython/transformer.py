@@ -208,7 +208,8 @@ class PXDGenerator:
     # type name '__Pyx_memviewslice'".  A function that names the type in
     # the module's own .pxd file makes Cython declare it there whatever was
     # lost.  Nothing calls it.  It can go when every supported version of
-    # Cython keeps the files under their full names.
+    # Cython keeps the files under their full names.  Reported as
+    # https://github.com/cython/cython/issues/8330
     memview_template = textwrap.dedent("""\
 
     cdef inline bint {name}(const double[:] x) noexcept:
