@@ -102,6 +102,7 @@ from modelx_cython.consts import (
     MX_HANDLE,
     MX_CLEAR_ITEMS,
     MX_STALE,
+    MX_MEMVIEW_DECL,
     is_user_defined,
 )
 
@@ -136,8 +137,17 @@ class PXDGenerator:
     handle_template : str
         Template for the ``cdef class`` block of the handles of a
         capped space class.
+    memview_template : str
+        A function that names a memoryview type, for a module that
+        names none (see :attr:`declare_memview`).
     module : ModuleInfo
         The module being declared.
+    declare_memview : bool
+        Whether a class of another module of the model has a member of
+        a memoryview type.  The ``.pxd`` file of a module that names no
+        such type itself then gets ``memview_template``.  Set by
+        :func:`modelx_cython.cli.main_handler` once the declarations of
+        every module are known; False until then.
     """
 
     pxd_template = textwrap.dedent("""\
@@ -166,9 +176,32 @@ class PXDGenerator:
     {field_defs}
     """)
 
+    # Every module of a model sees the classes of all the others: each
+    # cimports _mx_sys from the package, whose __init__.pxd cimports the
+    # classes of the model, and so on down.  So the C file of a module has
+    # the struct of a class that caches an array in a memoryview, whether
+    # the module uses the class or not, and that struct needs the C type of
+    # a memoryview.  Cython declares the type in a module that names a
+    # memoryview itself.  In a module that names none it depends on the
+    # order in which Cython loads the .pxd files: in each model that was
+    # tried, such a module got the type only where the last .pxd file
+    # loaded for it names a memoryview.  The module of a space that
+    # has child spaces loads the .pxd file of their module last.  So a
+    # model with spaces three levels deep, and an array cached in a space
+    # of the model, stops in the C compiler with "unknown type name
+    # '__Pyx_memviewslice'".  A function that names the type in the module
+    # itself makes Cython declare it there whatever the order.  Nothing
+    # calls it.
+    memview_template = textwrap.dedent("""\
+
+    cdef inline bint {name}(const double[:] x) noexcept:
+        return True
+    """)
+
     def __init__(self, module: ModuleInfo):
         """Store the ``ModuleInfo`` to generate declarations for."""
         self.module = module
+        self.declare_memview = False
 
     @cached_property
     def package(self) -> str:
@@ -197,15 +230,29 @@ class PXDGenerator:
         """Full text of the ``.pxd`` file.
 
         Fills ``pxd_template`` with the package name, cmodule
-        cimports, child-space cimports and the class definitions.
+        cimports, child-space cimports and the class definitions.  A
+        module that names no memoryview type, in a model that has one
+        elsewhere, gets ``memview_template`` at its end (see
+        :attr:`declare_memview`).
         """
-        return self.pxd_template.format(
+        code = self.pxd_template.format(
             package=self.package,
             cmodule_imports=self.cmodule_imports,
             MX_SYS_MOD=MX_SYS_MOD,
             child_cimports=self.child_cimports,
             class_defs=self.class_defs
         )
+        if self.declare_memview and not self.names_memoryview:
+            code += self.memview_template.format(name=MX_MEMVIEW_DECL)
+        return code
+
+    @cached_property
+    def names_memoryview(self):
+        """Whether a declaration of the module names a memoryview type,
+        as that of a cells that caches an array does: ``const
+        double[:]``.  A C array is declared with its size, ``double[8]``,
+        so the colon tells the two apart."""
+        return "[:" in self.class_defs
 
     @cached_property
     def class_defs(self):

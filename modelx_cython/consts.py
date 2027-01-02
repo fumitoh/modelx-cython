@@ -123,6 +123,11 @@ MX_CLEAR_ITEMS : str
 MX_STALE : str
     ``"_mx_stale"``.  Method of a handle that makes the error for an
     ItemSpace that was discarded.
+MX_MEMVIEW_DECL : str
+    ``"_mx_memview_decl"``.  Function that the ``.pxd`` file of a module
+    declares to name a memoryview type, in a model where a class of
+    another module has a member of such a type
+    (see :attr:`~modelx_cython.transformer.PXDGenerator.memview_template`).
 HANDLE_FORWARDED : tuple of str
     ``("_parent", "_model", "_name")``.  The names of modelx that a
     handle reads from its ItemSpace, beside the parameters and the
@@ -181,6 +186,7 @@ MX_LAST = GLOBAL_PREF + "last"
 MX_HANDLE = GLOBAL_PREF + "handle"
 MX_CLEAR_ITEMS = GLOBAL_PREF + "clear_items"
 MX_STALE = GLOBAL_PREF + "stale"
+MX_MEMVIEW_DECL = GLOBAL_PREF + "memview_decl"
 HANDLE_FORWARDED = ("_parent", "_model", "_name")
 MX_POW = GLOBAL_PREF + "pow"
 BASE_MODEL = "BaseModel"
