@@ -7,11 +7,16 @@ its child spaces.  So the C file of a module has the struct of a class that
 caches an array in a memoryview, whether the module uses the class or not,
 and that struct needs the C type of a memoryview, ``__Pyx_memviewslice``.
 
-Cython declares the type in a module that names a memoryview itself.  In a
-module that names none it depends on the order in which Cython loads the
-``.pxd`` files: such a module got the type only where the last ``.pxd``
-file loaded for it names a memoryview.  Where it does not, the C compiler
-stops::
+Cython declares the type in a module that names a memoryview itself.  A
+module that names none should get it from the ``.pxd`` file that names
+one, and a bug in Cython loses it on the way (seen in 3.0.12 to 3.3.2).
+Cython keeps the ``.pxd`` files that it loads under the names by which
+they are cimported, not under their full names, and ``from . cimport
+_mx_classes`` in each ``__init__.pxd`` gives the files of all the modules
+of a model the same name.  So each file replaces the one loaded before it,
+and the C declarations that the replaced file needs are lost.  Only the
+file loaded last is left, beside the module's own.  Where that file names
+no memoryview, the C compiler stops::
 
     error: unknown type name '__Pyx_memviewslice'
 
@@ -111,7 +116,7 @@ def test_a_module_names_a_memoryview_type_where_the_model_has_one(
     assert "    cdef const double[:] _v_curve\n" in pxds[named_in]
     assert "_mx_memview_decl" not in pxds[named_in]
     # no other module names one, so each gets the function, once, at its
-    # end: it builds then whatever the order in which Cython loads the files
+    # end: it builds then whichever .pxd file Cython is left with
     for module, pxd in pxds.items():
         if module == named_in:
             continue

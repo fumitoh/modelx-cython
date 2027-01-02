@@ -193,16 +193,22 @@ class PXDGenerator:
     # the struct of a class that caches an array in a memoryview, whether
     # the module uses the class or not, and that struct needs the C type of
     # a memoryview.  Cython declares the type in a module that names a
-    # memoryview itself.  In a module that names none it depends on the
-    # order in which Cython loads the .pxd files: in each model that was
-    # tried, such a module got the type only where the last .pxd file
-    # loaded for it names a memoryview.  The module of a space that
-    # has child spaces loads the .pxd file of their module last.  So a
-    # model with spaces three levels deep, and an array cached in a space
-    # of the model, stops in the C compiler with "unknown type name
-    # '__Pyx_memviewslice'".  A function that names the type in the module
-    # itself makes Cython declare it there whatever the order.  Nothing
-    # calls it.
+    # memoryview itself.  A module that names none should get it from the
+    # .pxd file that names one, and a bug in Cython loses it on the way
+    # (seen in 3.0.12 to 3.3.2).  Cython keeps the .pxd files that it loads
+    # under the names by which they are cimported, not under their full
+    # names, and "from . cimport _mx_classes" in each __init__.pxd gives
+    # the files of all the modules of a model the same name.  So each file
+    # replaces the one loaded before it, and the C declarations that the
+    # replaced file needs are lost.  Only the file loaded last is left,
+    # beside the module's own, which is kept under its full name.  The
+    # module of a space that has child spaces loads the file of their
+    # module last.  So a model with spaces three levels deep, and an array
+    # cached in a space of the model, stops in the C compiler with "unknown
+    # type name '__Pyx_memviewslice'".  A function that names the type in
+    # the module's own .pxd file makes Cython declare it there whatever was
+    # lost.  Nothing calls it.  It can go when every supported version of
+    # Cython keeps the files under their full names.
     memview_template = textwrap.dedent("""\
 
     cdef inline bint {name}(const double[:] x) noexcept:
