@@ -122,6 +122,37 @@ of 1 four ItemSpaces exist at a time.  On a free-threaded CPython 3.14 with
 four cores, the pool went through the 10,000 model points 2.6 times as fast
 as a loop on one thread.
 
+## A space with child spaces
+
+A space that takes a cap can have child spaces, at any depth, such as a
+`Projection[i]` with `Assumptions` and `Policy` below it.  A child space is
+a part of each ItemSpace.  At the cap, the objects of the child spaces go
+to the next arguments with the object of their ItemSpace, cleared in the
+same way.
+
+```python
+proj = model.Projection
+proj._mx_set_item_cap(1)
+
+total = 0.0
+for i in range(10000):
+    point = proj[i]
+    total += point.pv_net_cf() + point.Assumptions.lapse_rate(0)
+```
+
+* A child space that is read from a handle is a handle as well.
+  `proj[i].Assumptions` raises `ItemDiscardedError` once `proj[i]` is
+  discarded, where the object of the child space would answer for other
+  arguments.  Its `_parent` is the handle it was read from.
+* A cells of a child space that is called through its handle marks the
+  ItemSpace as in use, as a cells of the ItemSpace does.
+* A reference that refers to a space or to a cells of the same ItemSpace
+  is read from a handle as the object itself, which nothing checks.  Read
+  a child space by its name to keep it.
+* The cap counts ItemSpaces, and each one has the size of its whole tree.
+* A locked space below a space that takes a cap is compiled as a locked
+  space, and is cleared with its ItemSpace like the others.
+
 ## What it saves and what it costs
 
 lifelib's `BasicTerm_SC` compiled on CPython 3.13, over 2,000 model points
@@ -152,11 +183,20 @@ v0.34.0 have these figures beside those of the exported model:
   handles, which has a method for each cells.  For `BasicTerm_SC` the
   translated module has 2,100 lines where it has 1,433 without the cap
   code, and the compiled module takes 4.1 MB where it takes 3.1 MB.
+* Child spaces add little to a request.  In a test model, a request that
+  gives the objects of a tree of five spaces to the next arguments takes
+  0.28 µs, against 0.26 µs for a space without child spaces, and 3.8 µs
+  to create the tree and release it.  Each space below a space with the
+  cap code has a class of handles of its own in the build.
+* Through the handle of a child space a cells takes what it takes through
+  the handle of its ItemSpace.  Reading the child space from a handle
+  takes about 30 ns more each time, so keep it in a variable inside a
+  loop.
 
 ## Limits
 
-* modelx does not export a parameterized space that has a space below it,
-  a child space or another parameterized space, with `use_item_cap`.
+* modelx does not export a parameterized space that is below another
+  parameterized space with `use_item_cap`.
 * A locked space takes no cap.  It is exported and compiled without the
   cap code.
 * On a space that has no cap to set, `_mx_set_item_cap()` raises

@@ -152,6 +152,32 @@ usage-analysis fallbacks, parameter fallbacks, spec sizes overridden by
 observed maxima, and cells demoted to plain Python methods — are logged
 at `INFO` level (run `mx2cy` with `--log-level INFO` to see them).
 
+(memoryview-declaration)=
+### A module that names no memoryview type
+
+A class that caches an array in a memoryview has a field of that type,
+and every module of the model has the struct of the class in its C file,
+whether it uses the class or not: each module cimports `_mx_sys` from the
+package, whose `__init__.pxd` cimports the classes of the model, and so on
+down.  That struct needs the C type of a memoryview.
+
+Cython declares the type in a module that names a memoryview.  In a module
+that names none it depends on the order in which Cython loads the `.pxd`
+files: in each model that was tried, such a module got the type only where
+the last `.pxd` file loaded for it names a memoryview.  The module of a
+space that has child spaces loads the file of their module last.  So a
+model with spaces three levels deep, beside a space that caches an array,
+stopped in the C compiler with `unknown type name '__Pyx_memviewslice'`.
+
+So in a model where a module names a memoryview type, the `.pxd` file of
+every module that names none gets a function that names one, which nothing
+calls ({py:attr}`PXDGenerator.memview_template <modelx_cython.transformer.PXDGenerator.memview_template>`):
+
+```cython
+cdef inline bint _mx_memview_decl(const double[:] x) noexcept:
+    return True
+```
+
 (parameter-fallbacks)=
 ### Parameters typed `object` whatever was traced
 
@@ -354,7 +380,9 @@ A class with the cap code assigns `_self._mx_cap = 0` in its `__init__`.
 {py:class}`~modelx_cython.parser.ModuleVisitor` records such classes in
 `capped_classes`, and
 {py:attr}`ClassInfo.is_capped <modelx_cython.builder.ClassInfo.is_capped>`
-exposes it.  The transformer does four things for a capped class.
+exposes it.  The transformer does four things for a capped class, and
+the same for the classes of the spaces below it, which are described
+after them.
 
 **It declares the fields of the cap**, which are listed in
 {py:data}`~modelx_cython.typedefs.CAP_FIELDS`, after the caches:
@@ -372,9 +400,11 @@ values of the cells of one object, so that the object can be given to
 another ItemSpace.  The exported body does that with the statements that
 `__init__` assigns the caches with, such as `_self._v_vec = {}`, which
 do not fit a C array or a typed variable.  Each is replaced by what
-empties the compiled cache, and the other statements of the body stay:
+empties the compiled cache, and the other statements of the body stay.
+The method becomes a C method, which the `.pxd` file declares `cpdef`:
 
 ```python
+@_mx_cy.ccall
 def _mx_clear(_self):
     _self._mx_gen += 1                  # as exported
     _self._has_one = False              # a C number without parameters
@@ -387,7 +417,9 @@ def _mx_clear(_self):
 
 `_mx_clear_flags` is declared in `_mx_sys.pxd` and is a `memset`.  The
 values of an array need nothing, because they are read only where the
-flag is set.  An uncached cells has nothing to empty.
+flag is set.  An uncached cells has nothing to empty.  A cells of a
+locked class that is cached in a dict keeps an empty dict, as its
+`__init__` gives it one: it does not make the dict at its next call.
 
 **It declares the local variables of `__call__` with C types.**
 `__call__` is the path of every request for an ItemSpace, `space[args]`.
@@ -424,6 +456,27 @@ directions, so it gets the first three declarations and the last.
 `_mx_clear_items`, which walks the handles that the calling thread holds,
 gets `_mx_items` and `_mx_handle` declared in the same way, and reads the
 fields of each object in C.
+
+Where `__call__` gives the object of an ItemSpace to another key, the
+exported code clears the object and assigns the new arguments to it with
+a call of the static method `_mx_assign_params`, which takes the object
+without a type.  The transformer puts the statements of that method in
+place of the call, on the variable that it has typed, so the arguments
+are set as C fields, and `_mx_clear` is called in C:
+
+```python
+    _mx_root._mx_clear()
+    _mx_root._mx_itemspaces.clear()
+    _mx_root.i = i                      # _self._mx_assign_params(_mx_root, i)
+```
+
+A call stays as modelx exported it unless the method has nothing but
+statements of the form `<object>.<attribute> = <parameter>`
+({py:attr}`ClassInfo.param_assigns <modelx_cython.builder.ClassInfo.param_assigns>`),
+the call passes plain names, and the class declares each attribute.  The
+parameters of a space that the sample never asked for have no field, and
+the exported call then raises `AttributeError` when it runs, where an
+assignment would stop the build.
 
 `ThreadItems`, the class of `_mx_sys.py` for what one thread holds of one
 capped space, is an extension class: `_mx_sys.pxd` declares it, with its
@@ -486,6 +539,9 @@ The class also gets a read-only property for each name that a handle
 reads from the object and that the translation knows: `_parent`, `_model`
 and `_name`, and the references and the parameters of the space
 ({py:attr}`ClassInfo.forwarded_names <modelx_cython.builder.ClassInfo.forwarded_names>`).
+A name that the exported class defines itself gets none, because the
+property would come later in the class and take the place of what modelx
+wrote: modelx writes the one for a child space, below.
 
 ```python
     @property
@@ -503,6 +559,64 @@ name.
 
 The rest of the cap code is compiled as modelx exported it: `__delitem__`
 and the methods that set and read the cap and the ordering check.
+
+**Spaces below a capped space.**  A capped space can have child spaces,
+at any depth.  Their objects are a part of each ItemSpace and go to the
+next key with it, so modelx gives the class of each of them `_mx_clear`
+too, and a class of handles of its own: a child space that is read from
+a handle is a handle, which goes stale with its ItemSpace.
+
+Such a class has no marker: it has no cap of its own.  It is told from
+the class above it.  modelx exports the classes of the child spaces of
+`<Space>` into the package `_m_<Space>`, so
+{py:func}`~modelx_cython.builder.link_classes` gives each class the class
+above it from the name of its module, once every module is read, and
+{py:attr}`ClassInfo.cap_root <modelx_cython.builder.ClassInfo.cap_root>`
+is the capped class whose ItemSpaces an object of the class is a part of.
+
+The capped `__call__` clears each space below and assigns it the new
+arguments, by two statements for each that modelx writes out.  With
+`_mx_clear` a C method and the arguments assigned in place, both are done
+in C, through the typed fields of the child spaces:
+
+```python
+    _mx_root.A._mx_clear()
+    _mx_root.A.i = i
+    _mx_root.A.B._mx_clear()
+    _mx_root.A.B.i = i
+```
+
+A handle of a space below is made from the handle it is read from.  It
+has that handle, the object of its own space, and the object of the
+ItemSpace with the generation that the handle above had
+({py:data}`~modelx_cython.typedefs.BELOW_HANDLE_FIELDS`).  Its class
+becomes an extension class as that of a capped space does, with the
+classes above for the types of its fields
+({py:attr}`ClassInfo.handle_fields <modelx_cython.builder.ClassInfo.handle_fields>`):
+
+```python
+@_mx_cy.cclass
+class _h_A:
+
+    _mx_up: Model_nomx_cy._mx_classes._h_P      # the handle it was read from
+    _mx_space: _c_A                             # the object of its own space
+    _mx_root: Model_nomx_cy._mx_classes._c_P    # the object of the ItemSpace
+    _mx_gen: _mx_cy.longlong
+
+    def __init__(_self, up: Model_nomx_cy._mx_classes._h_P, space: _c_A):
+        _self._mx_up = up
+        _self._mx_space = space
+        _self._mx_root = up._mx_root
+        _self._mx_gen = up._mx_gen              # a C field of the handle above
+```
+
+The generation of a handle is not reached from Python, so the handle
+above has to have its class for its type, and a method of the handle
+reads the generation of the object of the ItemSpace and sets its mark as
+C fields, so that object has the capped class.  Both classes are in the
+modules above, which the `.pxd` file of the module cimports by name.  The
+methods stay as modelx exported them, and the properties that the class
+gets read the names from the object of its own space.
 
 A sample that sets a cap is translated as one that sets none.  mx2cy reads
 the arguments of a space from the ItemSpaces that the sample left, and

@@ -33,6 +33,16 @@ what it saves and costs.
   extension class.  Its methods call the cells of the ItemSpace in C, and
   it has a property for each parameter and each reference of the space,
   and for `_parent`, `_model` and `_name`.
+* A space with the cap code can have child spaces, at any depth.  Their
+  objects go to the next key with their ItemSpace, and a child space that
+  is read from a handle is a handle of an extension class as well, whose
+  methods call the cells of the child space in C.  A locked space below
+  such a space is compiled as a locked space.
+* Where an object is given to another key, its values are cleared by a C
+  method and the new arguments are set as C fields, for the object and
+  for each space below it.  A request that gives a tree of five spaces to
+  the next arguments takes 0.28 µs in a test model, and 0.26 µs for a
+  space without child spaces.
 * A sample script may set a cap.
 * A package without the cap code is translated as before.
 * This version translates only packages exported by a modelx that has the
@@ -40,6 +50,31 @@ what it saves and costs.
   `_mx_sys.pxd` declares `ThreadItems` and `thread_items`, so on a package
   exported earlier the build stops with `Non-extern C function
   'thread_items' declared but not defined`.  Export the package again.
+
+### A model that caches an array and has spaces three levels deep
+
+A model did not build when a class cached an array in a memoryview, as
+one does whose array is read by element, and the model had one of these
+shapes.  The C compiler stopped with `unknown type name
+'__Pyx_memviewslice'`.
+
+* A space of the model caches the array, and another space has a child
+  space that has a child space of its own: `Data`, and `A` with `B` and
+  `C` below it.  With `A` and `B` alone the model built.
+* A child space caches the array, and another space has a child space:
+  `Holder.Data`, and `A` with `B` below it.
+
+Every module of a translated model has the struct of each class of the
+model in its C file, and that of a class with a memoryview needs the C
+type of a memoryview.  Cython declares the type in a module that names a
+memoryview, and in a module that names none only where the last `.pxd`
+file that it loads for the module names one
+({ref}`memoryview-declaration`).  The `.pxd` file of a module that names
+no memoryview type now names one, in a model where another module has
+one.
+
+* A model without a memoryview is translated as before.
+* It needs neither parameters nor references, and not the cap code.
 
 ### The instance of the exported methods is `_self`
 

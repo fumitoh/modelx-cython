@@ -41,13 +41,21 @@ their body and get no cache storage.
 A space class that modelx exported with the cap code
 (:attr:`~modelx_cython.builder.ClassInfo.is_capped`) gets the fields of
 the cap declared, its ``_mx_clear`` method written for the compiled
-caches, and C types for the local variables of its ``__call__``, which
-is the path of every request for an ItemSpace.  The class of the
-handles that the space returns under a cap becomes an extension class
-too, with a typed field for the object of the ItemSpace, so that its
-methods call the cells of the object in C.  It also gets a property
-for each name that it reads from the object.  The rest of the cap code
-is compiled as modelx exported it.
+caches and made a C method, and C types for the local variables of its
+``__call__``, which is the path of every request for an ItemSpace.
+Where ``__call__`` gives an object to another key, the new arguments
+are assigned in place, as C fields.  The class of the handles that the
+space returns under a cap becomes an extension class too, with a typed
+field for the object of the ItemSpace, so that its methods call the
+cells of the object in C.  It also gets a property for each name that
+it reads from the object.  The rest of the cap code is compiled as
+modelx exported it.
+
+The class of a space below a capped space
+(:attr:`~modelx_cython.builder.ClassInfo.is_below_capped`) has
+``_mx_clear`` and a class of handles as well, which are translated in
+the same way.  A handle of such a space is made from the handle above
+it, and its fields have the classes above for their types.
 
 The Cython decorators are written through the module's cython import
 alias ``_mx_cy`` (for example ``@_mx_cy.cclass`` for
